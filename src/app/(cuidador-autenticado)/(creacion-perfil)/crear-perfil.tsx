@@ -1,20 +1,17 @@
 import { carerPeopleCopy } from '@/constants/carer-people-copy';
-import { AppTextInput as TextInput } from '@/components/app-text-input';
 import { AppText as Text } from '@/components/app-text';
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Keyboard, Pressable, StyleSheet, TextInput as NativeTextInput, View } from 'react-native';
-import { AccountAvatar } from '@/components/carer/account-avatar';
+import { AccessibilityInfo, Keyboard, StyleSheet, TextInput as NativeTextInput, View } from 'react-native';
+import { PersonProfileFields } from '@/components/carer/person-profile-fields';
 import { accountStyles } from '@/components/carer/account-layout';
-import { AreaIcon } from '@/components/carer/area-icon';
-import { AvatarSelector } from '@/components/carer/avatar-selector';
 import { ContinueButton } from '@/components/carer/continue-button';
 import { ProfileFlowLayout } from '@/components/carer/profile-flow-layout';
 import type { CarerAvatarId } from '@/constants/carer-avatars';
 import { useProfileCreation } from '@/context/profile-creation';
 import { useSession } from '@/context/session';
 import { createProfile, CreateProfileError } from '@/services/profiles';
-import { borders, radii, sizes, spacing, typography } from '@/theme/tokens';
+import { spacing } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/use-theme';
 import { validateProfileName } from '@/utils/create-profile';
 
@@ -23,6 +20,8 @@ export default function CreateProfileScreen() {
   const { manager } = useSession();
   const { complete, created } = useProfileCreation();
   const [name, setName] = useState('');
+  const [photo, setPhoto] = useState<string>();
+  const [photoError, setPhotoError] = useState<string>();
   const [avatar, setAvatar] = useState<CarerAvatarId | null>(null);
   const [fieldError, setFieldError] = useState<string>();
   const [failure, setFailure] = useState<CreateProfileError>();
@@ -51,7 +50,7 @@ export default function CreateProfileScreen() {
       && manager.getSnapshot().status === 'authenticated' && manager.getSnapshot().caregiver?.idCuidador === owner;
     setLoading(true); Keyboard.dismiss();
     try {
-      const profile = await createProfile(name, avatar, controller.signal);
+      const profile = await createProfile(name, avatar, controller.signal, photo);
       if (!current()) return;
       committed.current = true; complete(profile);
     } catch (error) {
@@ -63,39 +62,17 @@ export default function CreateProfileScreen() {
   }
   if (created) return <Redirect href="/perfil-creado" />;
   return <ProfileFlowLayout onBack={back}>
-    <View style={styles.avatar} accessible accessibilityLabel="Avatar de la persona">
-      <AccountAvatar name={name} avatarId={avatar} />
-      <Pressable disabled accessibilityRole="button" accessibilityLabel="Añadir fotografía" accessibilityHint="Disponible próximamente."
-        accessibilityState={{ disabled: true }} style={[styles.camera, { backgroundColor: colors.surface.elevated }]}>
-        <AreaIcon name="camera" color={colors.text.disabled} />
-      </Pressable>
-    </View>
-    <Text accessibilityRole="header" style={[accountStyles.title, { color: colors.text.primary }]}>Nueva persona</Text>
-    <Text style={[accountStyles.small, styles.description, { color: colors.text.secondary }]}>Escribe el nombre de la persona que usará la agenda</Text>
-    <TextInput ref={input} value={name} onChangeText={value => { setName(value); setFieldError(undefined); setFailure(undefined); }}
-      editable={!blocked} autoCapitalize="words" autoCorrect={false} autoComplete="name" textContentType="name"
-      placeholder="Escribe su nombre" placeholderTextColor={colors.text.secondary} returnKeyType="done"
-      onSubmitEditing={() => void submit()} onBlur={() => setFieldError(validateProfileName(name))}
-      accessibilityLabel="Nombre de la persona" accessibilityHint={fieldError || 'Obligatorio. Máximo 60 caracteres.'}
-      style={[styles.input, { color: colors.text.primary, backgroundColor: colors.surface.default, borderColor: fieldError ? colors.status.error : colors.border.control }]} />
-    {fieldError && <Text accessibilityRole="alert" style={[accountStyles.small, { color: colors.status.error }]}>{fieldError}</Text>}
-    <Text style={[styles.section, { color: colors.text.primary }]}>Imagen o avatar de perfil</Text>
-    <Text style={[accountStyles.small, { color: colors.text.secondary }]}>Selecciona un avatar para reconocer su perfil.</Text>
-    <View style={styles.selector}><AvatarSelector value={avatar} onChange={value => { setAvatar(value); setFailure(undefined); }} disabled={blocked} name={name}
-      title="Elige un avatar" resetLabel="Usar la inicial del nombre" /></View>
+    <PersonProfileFields title="Nueva persona" name={name} avatar={avatar} photo={photo} blocked={blocked}
+      input={input} fieldError={fieldError} photoError={photoError}
+      onName={value => { setName(value); setFieldError(undefined); setFailure(undefined); }}
+      onAvatar={value => { setAvatar(value); setPhoto(undefined); setPhotoError(undefined); setFailure(undefined); }}
+      onPhoto={value => { setPhoto(value); setAvatar(null); setPhotoError(undefined); setFailure(undefined); }}
+      onPhotoError={setPhotoError} onBlur={() => setFieldError(validateProfileName(name))} onSubmit={() => void submit()} />
     <View style={styles.action}><ContinueButton label="Continuar" onPress={() => void submit()} disabled={blocked || !!validateProfileName(name)} loading={loading} loadingLabel="Guardando…" /></View>
     {failure && <Text accessibilityRole="alert" style={[accountStyles.small, styles.error, { color: colors.status.error }]}>{failure.message}</Text>}
     {(failure?.kind === 'limit' || failure?.kind === 'uncertain') && <ContinueButton label={carerPeopleCopy.review} onPress={back} />}
   </ProfileFlowLayout>;
 }
 const styles = StyleSheet.create({
-  avatar: { alignSelf: 'center', marginTop: spacing.lg, marginBottom: spacing['5xl'] },
-  camera: { position: 'absolute', right: 0, bottom: 0, width: sizes.touchTarget, height: sizes.touchTarget,
-    borderRadius: sizes.touchTarget / 2, alignItems: 'center', justifyContent: 'center' },
-  description: { textAlign: 'center', marginTop: spacing.xs, marginBottom: spacing.xl },
-  input: { minHeight: sizes.touchTarget, borderWidth: borders.default, borderRadius: radii.control,
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.md, fontFamily: typography.family.regular,
-    fontSize: typography.size.md, lineHeight: typography.lineHeight.md },
-  section: { marginTop: spacing['3xl'], marginBottom: spacing.sm, fontFamily: typography.family.bold, fontSize: typography.size.md, lineHeight: typography.lineHeight.md },
-  selector: { marginTop: spacing['2xl'] }, action: { marginTop: spacing['2xl'] }, error: { marginVertical: spacing.lg },
+  action: { marginTop: spacing['2xl'] }, error: { marginVertical: spacing.lg },
 });

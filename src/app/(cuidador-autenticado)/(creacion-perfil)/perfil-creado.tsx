@@ -23,7 +23,7 @@ export default function ProfileCreatedScreen() {
         <Path d="m22 160 10-8m256 0 10 8M15 78l6-5m278 0 6 5" stroke={colors.action.primary} strokeWidth={sizes.stroke} strokeLinecap="round" />
         <Path d="m41 91 3-5m232 0 3 5" stroke={colors.onboarding.help.icon} strokeWidth={sizes.stroke} strokeLinecap="round" />
       </Svg>
-      <AccountAvatar name={created.nombre} avatarId={profileAvatar(created.avatar).local} size={layout.profiles.confirmationAvatarSize} />
+      <AccountAvatar name={created.nombre} avatarId={profileAvatar(created.avatar).local} photoPath={created.tieneFoto ? `/api/perfiles/${created.idPerfilUsuario}/foto?revision=${created.revision ?? 1}` : undefined} size={layout.profiles.confirmationAvatarSize} />
     </View>
     <Text accessibilityRole="header" style={[accountStyles.title, { color: colors.text.primary }]}>¡Listo!</Text>
     <Text style={[accountStyles.body, styles.copy, { color: colors.text.secondary }]}>Agregaste a <Text style={{ color: colors.action.primary, fontFamily: typography.family.bold }}>{created.nombre}</Text>.{ '\n' }Ahora puedes configurar su agenda.</Text>

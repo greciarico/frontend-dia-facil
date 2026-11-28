@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { router } from 'expo-router';
+import { type Href, router } from 'expo-router';
 import { AccessibilityInfo, findNodeHandle, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { AppText } from '@/components/app-text';
 import { AccountAvatar } from '@/components/carer/account-avatar';
@@ -19,12 +19,19 @@ export default function MyAccountScreen() {
   return <ScrollView contentContainerStyle={styles.page}>
     <View style={styles.profile}>
       <View accessible accessibilityLabel={`Avatar de ${name}`}>
-        {caregiver?.nombre || caregiver?.avatarId ? <AccountAvatar name={caregiver.nombre || ''} avatarId={caregiver.avatarId} size={layout.carer.avatarSize} />
+        {caregiver?.nombre || caregiver?.avatarId ? <AccountAvatar name={caregiver.nombre || ''} avatarId={caregiver.avatarId} photoPath={caregiver?.tieneFoto ? `/api/auth/cuidadores/foto?revision=${caregiver.revision ?? 1}` : undefined} size={layout.carer.avatarSize} />
           : <View style={[styles.fallback, { backgroundColor: colors.background.purple }]}><AreaIcon name="accessibilityPerson" size={sizes.touchTarget} color={colors.action.primary} /></View>}
       </View>
       <AppText accessibilityRole="header" style={[styles.name, { color: colors.text.primary }]}>{name}</AppText>
       <AppText style={[styles.copy, { color: colors.text.secondary }]}>Cuidador</AppText>
     </View>
+    <Pressable accessibilityRole="button" onPress={() => router.push('/datos-personales' as Href)}
+      style={[styles.card, { backgroundColor: colors.surface.elevated, borderColor: colors.border.decorative, shadowColor: colors.shadow }]}>
+      <View style={[styles.icon, { backgroundColor: colors.welcome.iconSurface }]}><AreaIcon name="pencil" color={colors.action.primary} /></View>
+      <View style={styles.text}><AppText style={[styles.label, { color: colors.text.primary }]}>Datos personales</AppText>
+        <AppText style={[styles.small, { color: colors.text.secondary }]}>Edita tu nombre e imagen</AppText></View>
+      <AreaIcon name="chevron" color={colors.action.primary} />
+    </Pressable>
     <Pressable accessibilityRole="button" onPress={() => router.push('/mi-perfil/accesibilidad')}
       style={[styles.card, { backgroundColor: colors.surface.elevated, borderColor: colors.border.decorative, shadowColor: colors.shadow }]}>
       <View style={[styles.icon, { backgroundColor: colors.welcome.iconSurface }]}><AreaIcon name="accessibility" color={colors.action.primary} /></View>

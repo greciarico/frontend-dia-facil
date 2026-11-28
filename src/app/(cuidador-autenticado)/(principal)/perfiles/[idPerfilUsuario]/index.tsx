@@ -1,14 +1,15 @@
 import { carerPeopleCopy } from '@/constants/carer-people-copy';
 import { AppText as Text } from '@/components/app-text';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { type Href, Stack, router, useLocalSearchParams } from 'expo-router';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { accountStyles } from '@/components/carer/account-layout';
+import { AreaIcon } from '@/components/carer/area-icon';
 import { AreaHeader } from '@/components/carer/area-header';
 import { ContinueButton } from '@/components/carer/continue-button';
 import { ProfileActions } from '@/components/carer/profile-actions';
 import { ProfileAvatar } from '@/components/carer/profile-avatar';
 import { useProfileDetail } from '@/hooks/use-profile-detail';
-import { layout, spacing, typography } from '@/theme/tokens';
+import { layout, sizes, spacing, typography } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/use-theme';
 import { accessibilityHref, activitiesHref, deviceLinkHref, validProfileId } from '@/utils/profile-navigation';
 
@@ -25,8 +26,16 @@ export default function ProfileHomeScreen() {
     {state.status === 'loading' ? <View style={styles.feedback} accessible accessibilityLabel="Cargando perfil" accessibilityState={{ busy: true }}>
       <ActivityIndicator color={colors.action.primary} /><Text style={[accountStyles.body, { color: colors.text.secondary }]}>Cargando perfil…</Text>
     </View> : state.status === 'ready' ? <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-      <View style={styles.avatar} accessible accessibilityLabel={`Avatar de ${state.profile.nombre}`}>
-        <ProfileAvatar name={state.profile.nombre} avatar={state.profile.avatar} size={layout.profiles.detailAvatarSize} />
+      <View style={styles.avatar}>
+        <View accessible accessibilityLabel={`Avatar de ${state.profile.nombre}`}>
+        <ProfileAvatar name={state.profile.nombre} avatar={state.profile.avatar} photoPath={state.profile.tieneFoto ? `/api/perfiles/${state.profile.idPerfilUsuario}/foto?revision=${state.profile.revision ?? 1}` : undefined} size={layout.profiles.detailAvatarSize} />
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Editar perfil de ${state.profile.nombre}`}
+          onPress={() => router.push({ pathname: '/editar-perfil/[idPerfilUsuario]',
+            params: { idPerfilUsuario: String(state.profile.idPerfilUsuario) } } as Href)}
+          style={[styles.edit, { backgroundColor: colors.surface.elevated }]}>
+          <AreaIcon name="pencil" color={colors.action.primary} />
+        </Pressable>
       </View>
       <Text style={[styles.name, { color: colors.text.primary }]}>{state.profile.nombre}</Text>
       <Text style={[styles.prompt, { color: colors.action.primary }]}>¿Qué quieres hacer ahora?</Text>
@@ -42,7 +51,9 @@ export default function ProfileHomeScreen() {
 }
 const styles = StyleSheet.create({
   content: { flexGrow: 1, width: '100%', maxWidth: layout.contentMaxWidth, alignSelf: 'center', paddingHorizontal: spacing['2xl'], paddingBottom: spacing['2xl'] },
-  avatar: { alignItems: 'center', marginTop: spacing['2xl'], marginBottom: spacing.md },
+  avatar: { alignSelf: 'center', alignItems: 'center', marginTop: spacing['2xl'], marginBottom: spacing.md },
+  edit: { position: 'absolute', right: 0, bottom: 0, width: sizes.touchTarget, height: sizes.touchTarget,
+    borderRadius: sizes.touchTarget / 2, alignItems: 'center', justifyContent: 'center', elevation: 2 },
   name: { fontFamily: typography.family.bold, fontSize: typography.size.xl, lineHeight: typography.lineHeight.xl, textAlign: 'center' },
   prompt: { fontFamily: typography.family.semibold, fontSize: typography.size.md, lineHeight: typography.lineHeight.md,
     textAlign: 'center', marginVertical: spacing['3xl'] },

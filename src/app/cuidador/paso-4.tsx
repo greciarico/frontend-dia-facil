@@ -21,7 +21,7 @@ export default function AccountCompletedScreen() {
   function finish() { manager.finishOnboarding(); router.replace('/'); }
   return <AccountLayout step={4} onBack={finish} hero={<>
     <Text accessibilityRole="header" style={[accountStyles.title, { color: colors.text.primary }]}>¡Cuenta <Text style={{ color: colors.action.primary }}>creada!</Text></Text>
-    <View style={styles.avatar}><AccountAvatar name={caregiver.nombre || ''} avatarId={caregiver.avatarId} />
+    <View style={styles.avatar}><AccountAvatar name={caregiver.nombre || ''} avatarId={caregiver.avatarId} photoPath={caregiver?.tieneFoto ? '/api/auth/cuidadores/foto' : undefined} />
       <View style={[styles.badge, { backgroundColor: colors.surface.default }]}><Svg width={sizes.icon} height={sizes.icon} viewBox="0 0 24 24" accessible={false}>
         <Path d="m5 12 4 4L19 6" fill="none" stroke={colors.action.primary} strokeWidth={sizes.stroke} strokeLinecap="round" />
       </Svg></View>

@@ -37,6 +37,25 @@ test('reopening or JavaScript reload restores via refresh without repeating onbo
   assert.equal(reopened.getSnapshot().status, 'authenticated'); assert.equal(reopened.getSnapshot().stage, 'ready');
   assert.equal(JSON.parse(f.raw()).active, grant(1).sesion.refreshToken);
 });
+test('editing caregiver appearance preserves credentials and ignores stale refresh and logout results', async () => {
+  let resolve;
+  const f = fixture({ renew: () => new Promise(done => { resolve = done; }) });
+  await f.manager.establish({ ...grant(), cuidador: { ...grant().cuidador, revision: 1 } }, 'ready');
+  const epoch = f.manager.revision();
+  const refresh = f.manager.refresh();
+  await new Promise(done => setImmediate(done));
+  f.manager.actualizarCuidador({ ...grant().cuidador, nombre: 'Ana', revision: 2, tieneFoto: true }, epoch);
+  assert.equal(f.writes.length, 1);
+  assert.equal(f.manager.getSnapshot().caregiver.nombre, 'Ana');
+  resolve({ ...grant(1), cuidador: { ...grant().cuidador, revision: 1 } });
+  await refresh;
+  assert.equal(f.manager.getSnapshot().caregiver.revision, 2);
+  assert.equal(await f.manager.access(), grant(1).sesion.accessToken);
+  await f.manager.logout();
+  f.manager.actualizarCuidador({ ...grant().cuidador, revision: 3 }, epoch);
+  assert.equal(f.manager.getSnapshot().status, 'anonymous');
+});
+
 test('concurrent refresh requests share a single network call', async () => {
   let resolve; let calls = 0;
   const f = fixture({ renew: () => { calls++; return new Promise(r => { resolve = r; }); } });
@@ -150,6 +169,7 @@ function loadComponent(relative, modules) {
     '@/theme/tokens': tokens,
     '@/theme/use-theme': { useAppTheme: () => tokens.themes.light },
     '@/components/carer/account-avatar': { AccountAvatar: 'AccountAvatar' },
+    '@/components/carer/profile-photo-picker': { ProfilePhotoPicker: 'ProfilePhotoPicker' },
     '@/components/carer/account-layout': { AccountLayout: 'AccountLayout', accountStyles: {} },
     '@/components/carer/continue-button': { ContinueButton: 'ContinueButton' },
     '@/components/carer/avatar-selector': { AvatarSelector: 'AvatarSelector' },

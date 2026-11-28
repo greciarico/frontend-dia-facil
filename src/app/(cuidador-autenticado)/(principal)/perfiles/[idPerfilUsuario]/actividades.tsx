@@ -41,7 +41,7 @@ export default function ProfileActivitiesScreen() {
       header: () => <AreaHeader onBack={back} backLabel={profile ? `Volver al perfil de ${profile.nombre}` : 'Volver al perfil'} showNotifications={false}
         title={profile ? <>Actividades de <Text style={{ color: colors.action.primary }}>{profile.nombre}</Text></> : 'Actividades'}
         rightContent={profile ? <View accessible accessibilityLabel={`Avatar de ${profile.nombre}`}>
-          <ProfileAvatar name={profile.nombre} avatar={profile.avatar} size={sizes.touchTarget - spacing.sm} />
+          <ProfileAvatar name={profile.nombre} avatar={profile.avatar} photoPath={profile.tieneFoto ? `/api/perfiles/${profile.idPerfilUsuario}/foto?revision=${profile.revision ?? 1}` : undefined} size={sizes.touchTarget - spacing.sm} />
         </View> : undefined} /> }} />
     <View style={[styles.tabs, { borderColor: colors.border.decorative }]} accessibilityRole="tablist">
       {(['seguimiento', 'rutina'] as const).map(item => <Pressable key={item} accessibilityRole="tab"

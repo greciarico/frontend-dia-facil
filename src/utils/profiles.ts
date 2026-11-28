@@ -1,6 +1,6 @@
 import { carerAvatarIds, type CarerAvatarId } from '@/constants/carer-avatars';
 
-export type UserProfile = { idPerfilUsuario: number; nombre: string; avatar: string | null };
+export type UserProfile = { idPerfilUsuario: number; nombre: string; avatar: string | null; tieneFoto?: boolean; revision?: number };
 export type ProfilesResponse = { perfiles: UserProfile[]; maximoPerfilesActivos: number };
 
 export function parseProfile(value: unknown): UserProfile {
@@ -9,7 +9,8 @@ export function parseProfile(value: unknown): UserProfile {
   if (!Number.isSafeInteger(profile.idPerfilUsuario) || profile.idPerfilUsuario! <= 0
     || typeof profile.nombre !== 'string' || !profile.nombre.trim() || profile.nombre.length > 60
     || !(profile.avatar === null || typeof profile.avatar === 'string' && profile.avatar.length <= 255)) throw new Error('Invalid profile');
-  return { idPerfilUsuario: profile.idPerfilUsuario!, nombre: profile.nombre, avatar: profile.avatar! };
+  return { idPerfilUsuario: profile.idPerfilUsuario!, nombre: profile.nombre, avatar: profile.avatar!, ...(profile.tieneFoto === true ? { tieneFoto: true } : {}),
+    ...(Number.isSafeInteger(profile.revision) && profile.revision! > 0 ? { revision: profile.revision } : {}) };
 }
 
 export function parseProfiles(value: unknown): ProfilesResponse {
@@ -23,7 +24,7 @@ export function parseProfiles(value: unknown): ProfilesResponse {
     const profile = parseProfile(value);
     if (ids.has(profile.idPerfilUsuario)) throw new Error('Duplicate profile');
     ids.add(profile.idPerfilUsuario);
-    return { idPerfilUsuario: profile.idPerfilUsuario, nombre: profile.nombre, avatar: profile.avatar };
+    return profile;
   });
   return { perfiles, maximoPerfilesActivos: data.maximoPerfilesActivos! };
 }

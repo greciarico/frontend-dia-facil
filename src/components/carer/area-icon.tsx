@@ -4,6 +4,7 @@ import { sizes } from '@/theme/tokens';
 const paths = {
   phone: 'M5 3h4l2 5-3 2a15 15 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2C10 21 3 14 3 5a2 2 0 0 1 2-2Z',
   accessibilityPerson: 'M14 4a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM3 8l9 2 9-2m-9 2v5m0 0-4 7m4-7 4 7',
+  unlink: 'm2 2 20 20M10 6l2-2a5 5 0 0 1 7 7l-2 2m-3 5-2 2a5 5 0 0 1-7-7l2-2',
   logout: 'M9 3H4v18h5m6-15 6 6-6 6M8 12h13',
   settings: 'm9 3-1 3-3 1v4l3 1 1 3h4l1-3 3-1V7l-3-1-1-3ZM13 9a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
   textSize: 'm3 19 5-14 5 14M5 14h6m4 5 3-8 3 8m-5-3h4',
@@ -39,6 +40,7 @@ const paths = {
   sparkles: 'm10 3 2.5 6.5L19 12l-6.5 2.5L10 21l-2.5-6.5L1 12l6.5-2.5ZM20 2v6m-3-3h6',
   grid: 'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z',
   check: 'm5 12 4 4L19 6',
+  lock: 'M6 10h12v11H6zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3',
   clock: 'M12 8v5l3 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z',
   steps: 'm3 5 2 2 3-4m3 2h10M3 12l2 2 3-4m3 2h10M3 19l2 2 3-4m3 2h10',
   drag: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01',

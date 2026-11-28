@@ -14,7 +14,7 @@ export const colors = {
 
 /** Derived colors are separate from the original Figma palette. */
 export const derivedColors = {
-  light: { successText: '#2C6E28' },
+  light: { successText: '#2C6E28', readOnlySurface: '#F3F4F6' },
   dark: {
     background: '#121116', surface: '#1C1A23', elevated: '#272332',
     text: '#F6F3FB', secondaryText: '#C4BDCF', disabledText: '#908799',

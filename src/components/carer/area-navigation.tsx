@@ -20,7 +20,7 @@ export function AreaNavigation() {
       || item.id === 'support' && supportSelected,
     onPress: item.href ? () => { if (item.href && item.href !== pathname) router.dismissTo(item.href); } : undefined,
     icon: color => item.icon === 'account' ? <View importantForAccessibility="no-hide-descendants"><AccountAvatar
-      name={caregiver?.nombre || ''} avatarId={caregiver?.avatarId || null} size={sizes.icon} /></View>
+      name={caregiver?.nombre || ''} avatarId={caregiver?.avatarId || null} photoPath={caregiver?.tieneFoto ? `/api/auth/cuidadores/foto?revision=${caregiver.revision ?? 1}` : undefined} size={sizes.icon} compactInitial /></View>
       : <AreaIcon name={item.icon} color={color} />,
   }))} />;
 }

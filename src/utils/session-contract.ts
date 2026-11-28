@@ -1,6 +1,6 @@
 import { carerAvatarIds, type CarerAvatarId } from '@/constants/carer-avatars';
 
-export type Caregiver = { idCuidador: number; nombre: string | null; avatarId: CarerAvatarId | null };
+export type Caregiver = { idCuidador: number; nombre: string | null; avatarId: CarerAvatarId | null; tieneFoto?: boolean; revision?: number };
 export type SessionTokens = { tokenType: 'Bearer'; accessToken: string; accessExpiresAt: string;
   refreshToken: string; refreshExpiresAt: string; sessionExpiresAt: string };
 export type SessionGrant = { cuidador: Caregiver; sesion: SessionTokens };
@@ -9,7 +9,8 @@ export function parseCaregiver(data: unknown): Caregiver {
   if (!c || !Number.isInteger(c.idCuidador) || (c.idCuidador ?? 0) <= 0
     || !(c.nombre === null || typeof c.nombre === 'string')
     || !(c.avatarId === null || carerAvatarIds.includes(c.avatarId as CarerAvatarId))) throw new Error('Invalid caregiver response');
-  return { idCuidador: c.idCuidador!, nombre: c.nombre!, avatarId: c.avatarId! };
+  return { idCuidador: c.idCuidador!, nombre: c.nombre!, avatarId: c.avatarId!, ...(c.tieneFoto === true ? { tieneFoto: true } : {}),
+    ...(Number.isSafeInteger(c.revision) && c.revision! > 0 ? { revision: c.revision } : {}) };
 }
 export function parseSessionGrant(data: unknown): SessionGrant {
   const grant = data as Partial<SessionGrant> | null;

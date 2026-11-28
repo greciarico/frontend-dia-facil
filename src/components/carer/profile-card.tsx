@@ -14,7 +14,7 @@ export function ProfileCard({ profile, surface, onOpenProfile, details }: {
   return <Pressable disabled={!onOpenProfile} onPress={() => onOpenProfile?.(profile.idPerfilUsuario)} accessibilityRole="button"
     accessibilityLabel={profile.nombre} accessibilityHint={!onOpenProfile ? 'Acceso al perfil disponible próximamente.' : 'Abrir perfil'}
     accessibilityState={{ disabled: !onOpenProfile }} style={[styles.card, { backgroundColor: surface }]}>
-    <View importantForAccessibility="no-hide-descendants"><ProfileAvatar name={profile.nombre} avatar={profile.avatar} /></View>
+    <View importantForAccessibility="no-hide-descendants"><ProfileAvatar name={profile.nombre} avatar={profile.avatar} photoPath={profile.tieneFoto ? `/api/perfiles/${profile.idPerfilUsuario}/foto?revision=${profile.revision ?? 1}` : undefined} /></View>
     <View style={styles.text}><Text style={[styles.name, { color: colors.text.primary }]}>{profile.nombre}</Text>{details}</View>
     <AreaIcon name="chevron" color={onOpenProfile ? colors.action.primary : colors.text.disabled} />
   </Pressable>;
