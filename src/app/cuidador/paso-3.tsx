@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardAwareTextInput } from '@/components/forms/keyboard-aware-form';
 
-import { AccountAvatar } from '@/components/carer/account-avatar';
+import { ProfilePhotoPicker } from '@/components/carer/profile-photo-picker';
 import { AccountLayout, accountStyles } from '@/components/carer/account-layout';
 import { AvatarSelector } from '@/components/carer/avatar-selector';
 import { ContinueButton } from '@/components/carer/continue-button';
@@ -20,6 +20,7 @@ export default function CarerPersonalizationScreen() {
   const { pending, clear } = useCarerRegistration();
   const session = useSession();
   const [name, setName] = useState('');
+  const [photo, setPhoto] = useState<string>();
   const [avatarId, setAvatarId] = useState<CarerAvatarId | null>(null);
   const [fieldError, setFieldError] = useState<string>();
   const [error, setError] = useState<string>();
@@ -49,7 +50,7 @@ export default function CarerPersonalizationScreen() {
     const abort = new AbortController(); controller.current = abort;
     setLoading(skipAvatar ? 'skip' : 'continue'); Keyboard.dismiss();
     try {
-      const grant = await completeCarerRegistration(request, abort.signal);
+      const grant = await completeCarerRegistration(request, abort.signal, skipAvatar ? undefined : photo);
       if (!active.current || abort.signal.aborted) return;
       completed.current = true; setCreated(true); setSkipped(skipAvatar); setName(request.nombre);
       if (skipAvatar) setAvatarId(null);
@@ -73,9 +74,8 @@ export default function CarerPersonalizationScreen() {
   const valid = !validateCarerName(name);
   return <AccountLayout step={3} hero={<>
     <Text accessibilityRole="header" style={[accountStyles.title, { color: colors.text.primary }]}>Personaliza tu <Text style={{ color: colors.action.primary }}>perfil</Text></Text>
-    <View style={styles.avatar} accessible accessibilityLabel={avatarId ? 'Avatar seleccionado' : 'Avatar con la inicial de tu nombre'}>
-      <AccountAvatar name={name} avatarId={avatarId} />
-    </View>
+    <View style={styles.avatar}><ProfilePhotoPicker name={name} avatar={avatarId} photo={photo} disabled={blocked}
+      onPhoto={value => { setPhoto(value); setAvatarId(null); setError(undefined); }} onError={setError} /></View>
   </>}>
     <View style={styles.form}>
       <Text style={[accountStyles.body, styles.label, { color: colors.text.primary }]}>Nombre</Text>
@@ -88,8 +88,8 @@ export default function CarerPersonalizationScreen() {
           borderColor: fieldError ? colors.status.error : colors.border.control }]} />
       {fieldError && <Text accessibilityRole="alert" style={[accountStyles.small, { color: colors.status.error }]}>{fieldError}</Text>}
       <Text style={[accountStyles.body, styles.label, styles.section, { color: colors.text.primary }]}>Avatar de perfil</Text>
-      <AvatarSelector name={name} value={avatarId} onChange={setAvatarId} disabled={blocked} />
-      <Text style={[accountStyles.small, { color: colors.text.secondary }]}>Podrás añadir una foto propia más adelante.</Text>
+      <AvatarSelector name={name} value={avatarId} onChange={value => { setAvatarId(value); setPhoto(undefined); setError(undefined); }} disabled={blocked} />
+      <Text style={[accountStyles.small, { color: colors.text.secondary }]}>Sube una fotografía o selecciona un avatar para identificar tu perfil.</Text>
       <View style={styles.action}><ContinueButton label="Continuar" loading={loading === 'continue'} loadingLabel="Creando cuenta…"
         disabled={blocked || !valid} onPress={() => void submit(false)} /></View>
       <Pressable accessibilityRole="button" disabled={blocked || !valid} accessibilityState={{ disabled: blocked || !valid, busy: loading === 'skip' }}

@@ -90,6 +90,13 @@ test('agenda screen renders loading/empty/error truthfully and local exit requir
  nodes(list.props.ListEmptyComponent).find(n=>n.type==='Button').props.onPress();assert.equal(reloads,1);
  agendaState={status:'ready',agenda:{...response(),actividades:[]}};tree=render();list=nodes(tree).find(n=>n.type==='List');assert.ok(nodes(list.props.ListEmptyComponent).some(n=>n.type==='Calendar'));
  agendaState={status:'ready',agenda:response()};tree=render();list=nodes(tree).find(n=>n.type==='List');assert.equal(list.props.data.length,1);assert.equal(list.props.renderItem({item:list.props.data[0],index:0}).props.status,'pendiente');
+ access={...access,profile:{...profile,nombre:'Nombre actualizado',tieneFoto:true,revision:2}};
+ tree=render();
+ const avatar=nodes(tree).find(n=>n.type==='Avatar');
+ assert.equal(avatar.props.name,'Nombre actualizado');
+ assert.equal(avatar.props.photoPath,'/api/usuario/foto?revision=2');
+ assert.equal(nodes(tree).find(n=>n.type==='List').props.data,list.props.data);
+ assert.equal(reloads,1);
  list.props.renderItem({item:list.props.data[0],index:0}).props.onPress();assert.deepEqual(details,[detailUtils.userActivityHref(7)]);
  nodes(tree).find(n=>n.props?.accessibilityLabel==='Opciones de Mi agenda').props.onPress();tree=render();
  nodes(tree).find(n=>n.type==='Button'&&n.props.label==='Salir del perfil').props.onPress();tree=render();

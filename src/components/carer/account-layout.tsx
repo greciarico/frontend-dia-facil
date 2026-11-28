@@ -16,6 +16,7 @@ export function AccountLayout({ step, hero, children, onBack }: {
   const insets = useSafeAreaInsets();
   const heroHeight = step === 1 ? layout.carer.accountHeroHeight
     : step === 2 ? layout.carer.codeHeroHeight : layout.carer.profileHeroHeight;
+  const profileStep = step >= 3;
   function back() {
     if (onBack) { onBack(); return; }
     if (router.canGoBack()) router.back();
@@ -23,7 +24,7 @@ export function AccountLayout({ step, hero, children, onBack }: {
   }
   return (
     <KeyboardAwareForm style={{ backgroundColor: colors.welcome.body }}>
-        <View style={[styles.hero, step === 4 && styles.completedHero, { minHeight: heroHeight + insets.top,
+        <View style={[styles.hero, profileStep && styles.profileHero, { minHeight: heroHeight + insets.top,
           paddingTop: insets.top + spacing['2xl'], paddingLeft: Math.max(insets.left, spacing.lg),
           paddingRight: Math.max(insets.right, spacing.lg), backgroundColor: colors.welcome.hero }]}>
           <View style={styles.navigation}>
@@ -46,8 +47,8 @@ export function AccountLayout({ step, hero, children, onBack }: {
             </View>
             <View style={styles.back} />
           </View>
-          <View style={[styles.heroContent, step === 4 && styles.completedHeroContent]}>{hero}</View>
-          {step === 4 ? <View pointerEvents="none" style={styles.completedCurve}>
+          <View style={[styles.heroContent, profileStep && styles.profileHeroContent]}>{hero}</View>
+          {profileStep ? <View pointerEvents="none" style={styles.profileCurve}>
             <Svg width="100%" height="100%" viewBox="0 0 390 32" preserveAspectRatio="none" accessible={false}>
               <Path d="M0 32V26Q195 -26 390 26V32Z" fill={colors.welcome.body} />
             </Svg>
@@ -73,9 +74,9 @@ export const accountStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   hero: { alignItems: 'center', paddingBottom: spacing.xs },
-  completedHero: { zIndex: 1, overflow: 'visible' },
-  completedHeroContent: { zIndex: 1, overflow: 'visible' },
-  completedCurve: { position: 'absolute', bottom: 0, left: 0, right: 0, height: layout.carer.curveHeight, zIndex: 0 },
+  profileHero: { zIndex: 1, overflow: 'visible' },
+  profileHeroContent: { zIndex: 1, overflow: 'visible' },
+  profileCurve: { position: 'absolute', bottom: 0, left: 0, right: 0, height: layout.carer.curveHeight, zIndex: 0 },
   navigation: { flexDirection: 'row', alignItems: 'center', width: '100%', maxWidth: layout.contentMaxWidth },
   back: { width: sizes.touchTarget, minHeight: sizes.touchTarget, alignItems: 'center', justifyContent: 'center', borderRadius: radii.control },
   progress: { flex: 1, alignItems: 'center', gap: spacing.sm },

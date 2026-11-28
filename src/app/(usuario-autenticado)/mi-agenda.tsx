@@ -28,7 +28,10 @@ function AgendaContent() {
   const [dialog, setDialog] = useState<'options' | 'exit' | null>(null);
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
   const submitted = useRef(false);
-  const profile = state.status === 'ready' ? state.agenda.perfil : device.profile!;
+  const agendaProfile = state.status === 'ready' ? state.agenda.perfil : device.profile!;
+  const linked = device.profile;
+  const profile = linked?.idPerfilUsuario === agendaProfile.idPerfilUsuario &&
+    (linked.revision ?? 0) > (agendaProfile.revision ?? 0) ? linked : agendaProfile;
   const close = () => { if (!submitted.current) setDialog(null); };
   return <View style={[styles.page, { backgroundColor: colors.background.primary }]}>
     <View style={styles.header}>
@@ -40,7 +43,7 @@ function AgendaContent() {
           <Text accessibilityRole="header" style={[styles.title, { color: colors.text.primary }]}>Mi agenda</Text>
         </View>
         <View accessible accessibilityLabel={`Perfil de ${profile.nombre}`} style={styles.avatar}>
-          <ProfileAvatar name={profile.nombre} avatar={profile.avatar} size={sizes.touchTarget} />
+          <ProfileAvatar name={profile.nombre} avatar={profile.avatar} photoPath={profile.tieneFoto ? `/api/usuario/foto?revision=${profile.revision ?? 1}` : undefined} size={sizes.touchTarget} />
         </View>
       </View>
       {state.status === 'ready' && <Text style={[styles.copy, styles.date, { color: colors.text.secondary }]}>{formatAgendaDate(state.agenda.fecha)}</Text>}

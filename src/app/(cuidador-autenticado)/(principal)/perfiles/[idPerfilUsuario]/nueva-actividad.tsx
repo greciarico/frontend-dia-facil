@@ -43,7 +43,7 @@ export default function NewActivityScreen() {
   return <>
     <Stack.Screen options={{ title: 'Nueva actividad', header: () => <AreaHeader title="Nueva actividad" showNotifications={false}
       onBack={back} backLabel="Volver a las actividades" rightContent={profile ? <View accessible accessibilityLabel={`Avatar de ${profile.nombre}`}>
-        <ProfileAvatar name={profile.nombre} avatar={profile.avatar} size={sizes.touchTarget - spacing.sm} />
+        <ProfileAvatar name={profile.nombre} avatar={profile.avatar} photoPath={profile.tieneFoto ? `/api/perfiles/${profile.idPerfilUsuario}/foto?revision=${profile.revision ?? 1}` : undefined} size={sizes.touchTarget - spacing.sm} />
       </View> : undefined} /> }} />
     <GestureHandlerRootView style={styles.flex}>
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

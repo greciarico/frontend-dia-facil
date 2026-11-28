@@ -21,7 +21,7 @@ export default function ProfileSettings() {
   const disabled = state.busy || state.uncertain, preferences = state.value;
   return <ScrollView contentContainerStyle={styles.page}>
     {profile.state.status === 'ready' && <View style={styles.profile}>
-      <ProfileAvatar name={profile.state.profile.nombre} avatar={profile.state.profile.avatar} />
+      <ProfileAvatar name={profile.state.profile.nombre} avatar={profile.state.profile.avatar} photoPath={profile.state.profile.tieneFoto ? `/api/perfiles/${profile.state.profile.idPerfilUsuario}/foto?revision=${profile.state.profile.revision ?? 1}` : undefined} />
       <Text accessibilityRole="header" style={[styles.title, { color: colors.text.primary }]}>{profile.state.profile.nombre}</Text>
       <Text style={[styles.copy, styles.centered, { color: colors.text.secondary }]}>Personaliza la app para que sea más fácil de usar.</Text>
     </View>}
