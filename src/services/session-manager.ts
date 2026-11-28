@@ -35,6 +35,15 @@ export class SessionManager {
   getSnapshot = () => this.snapshot;
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   private publish(value: SessionSnapshot) { this.snapshot = value; this.listeners.forEach(listener => listener()); }
+  actualizarCuidador(cuidador: Caregiver, epoch: number) {
+    const actual = this.snapshot.caregiver;
+    if (this.epoch !== epoch || this.pendingLogout || this.snapshot.status !== 'authenticated'
+      || !actual || actual.idCuidador !== cuidador.idCuidador || !this.grant
+      || (cuidador.revision ?? 0) < (actual.revision ?? 0)) return;
+    this.grant = { ...this.grant, cuidador };
+    this.publish({ ...this.snapshot, caregiver: cuidador });
+  }
+
   private async load() {
     if (this.stored) return;
     try {
@@ -79,8 +88,11 @@ export class SessionManager {
         return { ...current, active: grant.sesion.refreshToken };
       });
       if (epoch !== this.epoch) throw new SessionFailure('canceled');
-      this.grant = grant; this.pendingGrant = null;
-      if (!this.restoring) this.publish({ status: 'authenticated', caregiver: grant.cuidador, stage, skippedAvatar: skipped });
+      const vigente = this.snapshot.caregiver;
+      const caregiver = vigente?.idCuidador === grant.cuidador.idCuidador &&
+        (vigente.revision ?? 0) > (grant.cuidador.revision ?? 0) ? vigente : grant.cuidador;
+      this.grant = { ...grant, cuidador: caregiver }; this.pendingGrant = null;
+      if (!this.restoring) this.publish({ status: 'authenticated', caregiver, stage, skippedAvatar: skipped });
     } catch (error) {
       if (epoch === this.epoch) this.publish({ ...this.snapshot, status: 'storage-error', message: new SessionFailure('storage').message });
       throw error;

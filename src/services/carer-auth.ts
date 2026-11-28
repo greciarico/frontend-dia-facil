@@ -74,9 +74,15 @@ export type CompletedRegistration = { estado: 'REGISTRO_COMPLETADO'; idCuidador:
 
 export async function completeCarerRegistration(input: {
   comprobanteRegistro: string; nombre: string; avatarId: string | null;
-}, signal?: AbortSignal): Promise<CompletedRegistration> {
+}, signal?: AbortSignal, photo?: string): Promise<CompletedRegistration> {
   try {
-    const response = await getHttpClient().post('/api/auth/cuidadores/completar-registro', input, { signal });
+    const client = getHttpClient();
+    const url = '/api/auth/cuidadores/completar-registro';
+    const response = photo
+      ? await (await import('./profile-photo-upload')).withProfilePhoto(photo, { nombre: input.nombre,
+        comprobanteRegistro: input.comprobanteRegistro }, body => client.post(url, body,
+        { signal, headers: { 'Content-Type': 'multipart/form-data' } }))
+      : await client.post(url, input, { signal });
     const data = response.data;
     if (response.status !== 201 || data?.estado !== 'REGISTRO_COMPLETADO'
       || !Number.isInteger(data.idCuidador) || data.idCuidador <= 0) {
@@ -86,6 +92,10 @@ export async function completeCarerRegistration(input: {
     if (grant.cuidador.idCuidador !== data.idCuidador) throw new CodeRequestError('No pudimos confirmar la creación de tu cuenta.');
     return { estado: 'REGISTRO_COMPLETADO', idCuidador: data.idCuidador, ...grant };
   } catch (error) {
+    if (photo && isAxiosError(error) && (error.response?.status === 413 ||
+      error.response?.status === 400 && !error.response.data?.codigo)) {
+      throw new CodeRequestError('Selecciona otra fotografía JPEG o PNG de hasta 5 MiB.');
+    }
     if (isAxiosError(error) && error.response?.data?.codigo === 'SOLICITUD_INVALIDA') {
       throw new CodeRequestError('Revisa tu nombre y el avatar seleccionado.', true, 'SOLICITUD_INVALIDA');
     }

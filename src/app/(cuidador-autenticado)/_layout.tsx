@@ -14,6 +14,8 @@ function CarerArea() {
     <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
     <Stack screenListeners={listeners} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background.primary } }}>
     <Stack.Screen name="(principal)" /><Stack.Screen name="(creacion-perfil)" />
+    <Stack.Screen name="datos-personales" options={{ presentation: 'card', gestureEnabled: false }} />
+    <Stack.Screen name="editar-perfil/[idPerfilUsuario]" options={{ presentation: 'card', gestureEnabled: false }} />
     </Stack>
   </ThemeProvider>;
 }

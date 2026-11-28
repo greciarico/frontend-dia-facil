@@ -249,11 +249,20 @@ function creationScreenFixture() {
     'expo-router': { Redirect: 'Redirect', router: { replace: value => navigations.push(value) }, useFocusEffect: fn => { focus = fn; } },
     '@/context/session': { useSession: () => ({ manager: { revision: () => 1, getSnapshot: () => snapshot } }) },
     '@/context/profile-creation': { useProfileCreation: () => ({ created, complete: value => { created = value; } }) },
-    '@/components/carer/account-avatar': { AccountAvatar: 'Avatar' }, '@/components/carer/avatar-selector': { AvatarSelector: 'Selector' },
+    '@/components/carer/person-profile-fields': load('components/carer/person-profile-fields.tsx', { ...styling,
+      './avatar-selector': { AvatarSelector: 'Selector' }, './profile-photo-picker': { ProfilePhotoPicker: 'PhotoPicker' },
+    }),
+    '@/components/carer/profile-photo-picker': { ProfilePhotoPicker: 'PhotoPicker' }, '@/components/carer/account-avatar': { AccountAvatar: 'Avatar' }, '@/components/carer/avatar-selector': { AvatarSelector: 'Selector' },
     '@/components/carer/profile-flow-layout': { ProfileFlowLayout: 'Flow' }, '@/utils/create-profile': creationUtils,
     '@/services/profiles': { CreateProfileError: errors.CreateProfileError, createProfile: (...args) => new Promise((resolve, reject) => requests.push({ args, resolve, reject })) },
   }).default;
-  const render = () => { stateCursor = 0; refCursor = 0; return screen(); };
+  const expandFields = node => {
+    if (Array.isArray(node)) return node.map(expandFields);
+    if (!node?.props) return node;
+    if (node.type?.name === 'PersonProfileFields') return expandFields(node.type(node.props));
+    return { ...node, props: { ...node.props, children: expandFields(node.props.children) } };
+  };
+  const render = () => { stateCursor = 0; refCursor = 0; return expandFields(screen()); };
   const enter = value => nodes(render()).find(node => node.type === 'Input').props.onChangeText(value);
   const submit = () => nodes(render()).find(node => node.type === 'Button' && node.props.label === 'Continuar').props.onPress();
   render(); const cleanup = focus();
@@ -265,6 +274,20 @@ test('creation screen blocks duplicate taps and confirms only the persisted DTO'
   f.enter('Persona'); f.submit(); f.submit(); assert.equal(f.requests.length, 1);
   f.requests[0].resolve(profile(12)); await new Promise(r => setImmediate(r));
   assert.equal(f.render().type, 'Redirect'); assert.equal(f.render().props.href, '/perfil-creado');
+  f.cleanup();
+});
+test('photo selection stays local and the last choice is sent only on confirmation', () => {
+  const f = creationScreenFixture();
+  f.enter('Persona');
+  nodes(f.render()).find(node => node.type === 'PhotoPicker').props.onPhoto('primera');
+  assert.equal(f.requests.length, 0);
+  nodes(f.render()).find(node => node.type === 'Selector').props.onChange('person-01');
+  assert.equal(nodes(f.render()).find(node => node.type === 'PhotoPicker').props.photo, undefined);
+  nodes(f.render()).find(node => node.type === 'PhotoPicker').props.onPhoto('segunda');
+  assert.equal(nodes(f.render()).find(node => node.type === 'PhotoPicker').props.avatar, null);
+  f.submit();
+  assert.equal(f.requests.length, 1);
+  assert.equal(f.requests[0].args[3], 'segunda');
   f.cleanup();
 });
 test('uncertain creation cannot submit again; late completion after leaving never opens confirmation', async () => {
@@ -318,6 +341,43 @@ test('detail IDs are bounded integers and Perfiles selection includes only its c
   assert.equal(profileNavigation.isProfilesDestination('/perfiles-otro'), false);
 });
 
+test('personal data reads the email but never includes it in updates', async () => {
+  const calls = [];
+  const cuidador = { idCuidador: 3, nombre: 'Ana', avatarId: null, revision: 2 };
+  const body = { correo: 'ana@example.test', cuidador };
+  const api = load('services/datos-personales.ts', {
+    './private-http': { PrivateHttpError: HttpError, getAuthenticatedHttpClient: () => ({
+      get: async (...args) => { calls.push(args); return { data: body }; },
+      put: async (...args) => { calls.push(args); return { data: body }; },
+    }) },
+    './profiles': {},
+    '@/utils/session-contract': { parseCaregiver: value => value },
+  });
+  const signal = new AbortController().signal;
+  assert.equal((await api.getDatosPersonales(signal)).correo, body.correo);
+  assert.equal((await api.putDatosPersonales(1, 'Ana', { imagen: 'INICIAL' }, signal)).cuidador.revision, 2);
+  assert.deepEqual(calls, [
+    ['/api/auth/cuidadores/datos-personales', { signal }],
+    ['/api/auth/cuidadores/datos-personales', { revision: 1, nombre: 'Ana', imagen: 'INICIAL' }, { signal }],
+  ]);
+});
+
+test('profile editing sends the current revision and distinguishes conflicts from lost responses', async () => {
+  const calls = []; let failure;
+  const api = load('services/profiles.ts', { './private-http': { PrivateHttpError: HttpError,
+    getAuthenticatedHttpClient: () => ({ put: async (...args) => {
+      calls.push(args); if (failure) throw failure; return { data: { ...profile(12), revision: 2 } };
+    } }) }, '@/utils/profiles': utils, '@/utils/create-profile': creationUtils });
+  const signal = new AbortController().signal;
+  assert.equal((await api.editProfile(12, 1, 'Ana', { imagen: 'CONSERVAR' }, signal)).revision, 2);
+  assert.deepEqual(calls[0], ['/api/perfiles/12', { revision: 1, nombre: 'Ana', imagen: 'CONSERVAR' }, { signal }]);
+  failure = new HttpError(409, 'PERFIL_MODIFICADO');
+  await assert.rejects(api.editProfile(12, 1, 'Ana', { imagen: 'INICIAL' }, signal), e => e.kind === 'conflict');
+  failure = new Error('respuesta perdida');
+  await assert.rejects(api.editProfile(12, 1, 'Ana', { imagen: 'INICIAL' }, signal), e => e.kind === 'uncertain');
+  assert.equal(calls.length, 3);
+});
+
 test('detail GET reuses private transport and rejects wrong IDs, malformed success and unsafe server detail', async () => {
   let called; let result = { status: 200, data: profile(12) }; let failure;
   const api = load('services/profiles.ts', { './private-http': { PrivateHttpError: HttpError,
@@ -344,7 +404,8 @@ test('detail screen renders real data only after GET, handles recovery/404 and h
   assert.equal(nodes(screen()).find(node => node.type === 'Screen').props.options.title, 'Perfil');
   state = { status: 'ready', profile: profile(12) };
   assert.ok(textOf(screen()).includes('Persona real')); assert.equal(nodes(screen()).filter(node => node.type === 'Avatar').length, 1);
-  assert.ok(!nodes(screen()).some(node => node.type === 'Pressable')); // no edit/check/camera affordance
+  nodes(screen()).find(node => node.props?.accessibilityLabel === 'Editar perfil de Persona real').props.onPress();
+  assert.deepEqual(navigations.pop(), { pathname: '/editar-perfil/[idPerfilUsuario]', params: { idPerfilUsuario: '12' } });
   assert.equal(nodes(screen()).find(node => node.type === 'Actions').props.id, 12);
   nodes(screen()).find(node => node.type === 'Actions').props.onCreateActivities(12);
   assert.deepEqual(navigations.pop(), profileNavigation.activitiesHref(12));
@@ -426,14 +487,16 @@ test('installed Expo router history removes confirmation and Android back resolv
   context.keys = () => fs.readdirSync(appRoot, { recursive: true }).filter(file => /\.tsx$/.test(file))
     .map(file => './' + file.split(path.sep).join('/'));
   const manifest = require(path.join(expoRoot, 'build/getRoutesCore.js')).getRoutes(context, { platform: 'android', importMode: 'sync' });
-  const area = manifest.children.find(route => route.route === '(cuidador-autenticado)').children.find(route => route.route === '(principal)');
+  const caregiver = manifest.children.find(route => route.route === '(cuidador-autenticado)');
+  assert.ok(caregiver.children.some(route => route.route === 'editar-perfil/[idPerfilUsuario]'));
+  const area = caregiver.children.find(route => route.route === '(principal)');
   const profileNode = area.children.find(route => route.route === 'perfiles/[idPerfilUsuario]');
   assert.equal(area.initialRouteName, 'perfiles'); assert.equal(profileNode.initialRouteName, 'index');
   assert.deepEqual(profileNode.children.map(route => route.route).sort(), ['actividades', 'ajustes', 'dispositivos-vinculados', 'editar-actividad', 'index', 'nueva-actividad', 'vincular-dispositivo']);
   const childRouter = StackRouter({ initialRouteName: principal.unstable_settings.anchor });
   const childOptions = { routeNames: ['perfiles', 'perfiles/[idPerfilUsuario]'], routeParamList: {}, routeGetIdList: {} };
   const parentRouter = StackRouter({ initialRouteName: '(principal)' });
-  const parentOptions = { routeNames: ['(principal)', '(creacion-perfil)'], routeParamList: {}, routeGetIdList: {} };
+  const parentOptions = { routeNames: ['(principal)', '(creacion-perfil)', 'editar-perfil/[idPerfilUsuario]'], routeParamList: {}, routeGetIdList: {} };
   const child = childRouter.getInitialState(childOptions);
   let root = parentRouter.getInitialState(parentOptions);
   root.routes[0].state = child;
@@ -443,6 +506,7 @@ test('installed Expo router history removes confirmation and Android back resolv
     '(principal)': { path: '(principal)', initialRouteName: principal.unstable_settings.anchor,
       screens: { perfiles: 'perfiles', 'perfiles/[idPerfilUsuario]': { path: 'perfiles/:idPerfilUsuario',
         initialRouteName: profileLayout.unstable_settings.anchor, screens: { index: '', actividades: 'actividades' } } } },
+    'editar-perfil/[idPerfilUsuario]': 'editar-perfil/:idPerfilUsuario',
     '(creacion-perfil)': { path: '(creacion-perfil)', screens: { 'crear-perfil': 'crear-perfil', 'perfil-creado': 'perfil-creado' } },
   } };
   const exports = {};
@@ -482,6 +546,13 @@ test('installed Expo router history removes confirmation and Android back resolv
   assert.deepEqual(profileStack.routes.map(route => route.name), ['index', 'actividades']);
   profileStack = profileRouter.getStateForAction(profileStack, { type: 'GO_BACK' }, profileOptions);
   assert.equal(profileStack.routes[profileStack.index].name, 'index');
+  root = parentRouter.getInitialState(parentOptions);
+  root.routes[0].state = direct.routes[0].state;
+  root = parentRouter.getStateForAction(root, exports.getNavigateAction('/editar-perfil/12', {}, 'PUSH'), parentOptions);
+  assert.equal(root.routes[root.index].name, 'editar-perfil/[idPerfilUsuario]');
+  root = parentRouter.getStateForAction(root, exports.getNavigateAction('/perfiles/12', {}, 'POP_TO'), parentOptions);
+  assert.deepEqual(root.routes.map(route => route.name), ['(principal)']);
+  assert.equal(root.routes[0].state.routes.at(-1).params.idPerfilUsuario, '12');
   // Existing profile: an ordinary push in the same stack has exactly the same back destination.
   let existing = childRouter.getStateForAction(child, { type: 'PUSH', payload: { name: 'perfiles/[idPerfilUsuario]', params: { idPerfilUsuario: '12' } } }, childOptions);
   existing = childRouter.getStateForAction(existing, { type: 'GO_BACK' }, childOptions);
