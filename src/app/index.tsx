@@ -1,17 +1,18 @@
 import { Image } from 'expo-image';
 import { Redirect, router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AccessibilityInfo, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { AreaIcon } from '@/components/carer/area-icon';
 import { RoleCard } from '@/components/welcome/role-card';
 import { useDeviceAccess } from '@/context/device-access';
 import { DeviceAccessBoundary } from '@/components/user/device-access-boundary';
 import { ConnectionHelp } from '@/components/user/connection-help';
 import { SessionBoundary } from '@/components/session-boundary';
 import { useSession } from '@/context/session';
-import { layout, radii, sizes, spacing, typography } from '@/theme/tokens';
+import { layout, radii, shadows, sizes, spacing, typography } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/use-theme';
 
 type Role = 'user' | 'carer';
@@ -24,10 +25,17 @@ export default function WelcomeScreen() {
   if (device.status !== 'unlinked') return <DeviceAccessBoundary />;
   if (session.status === 'authenticated' && session.stage === 'ready') return <Redirect href="/perfiles" />;
   if (session.status !== 'anonymous') return <SessionBoundary />;
-  return <WelcomeContent />;
+  return <WelcomeContent deletionNoticeUntil={session.deletionNoticeUntil} />;
 }
 
-function WelcomeContent() {
+function WelcomeContent({ deletionNoticeUntil }: { deletionNoticeUntil?: number }) {
+  const [noticeExpired, setNoticeExpired] = useState(() => !deletionNoticeUntil || deletionNoticeUntil <= Date.now());
+  useEffect(() => {
+    if (!deletionNoticeUntil || deletionNoticeUntil <= Date.now()) return;
+    AccessibilityInfo.announceForAccessibility('Tu cuenta se eliminó correctamente');
+    const timer = setTimeout(() => setNoticeExpired(true), deletionNoticeUntil - Date.now());
+    return () => clearTimeout(timer);
+  }, [deletionNoticeUntil]);
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
@@ -42,7 +50,8 @@ function WelcomeContent() {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: colors.welcome.body }}
+    <View style={[styles.welcome, { backgroundColor: colors.welcome.body }]}>
+    <ScrollView style={styles.welcome}
       contentContainerStyle={[styles.page, { minHeight: window.height }]}
       contentInsetAdjustmentBehavior="never" showsVerticalScrollIndicator={false}>
       <View style={[styles.hero, { height: heroHeight, paddingTop: insets.top + spacing.md,
@@ -97,11 +106,29 @@ function WelcomeContent() {
         </View>
       </View>
     </ScrollView>
+    {!noticeExpired && deletionNoticeUntil !== undefined && <View pointerEvents="none"
+      style={[styles.noticeRegion, { paddingLeft: Math.max(insets.left, spacing.lg),
+        paddingRight: Math.max(insets.right, spacing.lg), paddingBottom: insets.bottom + spacing.sm }]}>
+      <View style={[styles.notice, { backgroundColor: colors.status.successSurface, shadowColor: colors.shadow }]}>
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <AreaIcon name="check" color={colors.status.success} />
+        </View>
+        <Text style={[styles.noticeText, { color: colors.status.success }]}>Tu cuenta se eliminó correctamente</Text>
+      </View>
+    </View>}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  welcome: { flex: 1 },
   page: { flexGrow: 1 },
+  noticeRegion: { paddingTop: spacing.sm },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, alignSelf: 'center',
+    maxWidth: layout.contentMaxWidth, width: '100%', padding: spacing.md, borderRadius: radii.control,
+    shadowOffset: { width: 0, height: shadows.card.offsetY }, shadowOpacity: shadows.card.opacity,
+    shadowRadius: shadows.card.radius, elevation: shadows.card.elevation },
+  noticeText: { flex: 1, fontFamily: typography.family.semibold, fontSize: typography.size.md, lineHeight: typography.lineHeight.md },
   hero: { alignItems: 'center', justifyContent: 'flex-end', paddingBottom: spacing.md },
   curve: { position: 'absolute', bottom: 0 },
   content: { flexGrow: 1, alignSelf: 'center', width: '100%', maxWidth: layout.contentMaxWidth, paddingTop: spacing.lg },

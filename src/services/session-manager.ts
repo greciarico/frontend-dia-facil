@@ -2,7 +2,7 @@ import type { Caregiver, SessionGrant } from '@/utils/session-contract';
 
 type Stored = { version: 1; active: string | null; pendingRevocations: string[] };
 export type SessionSnapshot = { status: 'booting' | 'anonymous' | 'authenticated' | 'restore-error' | 'storage-error';
-  caregiver: Caregiver | null; stage: 'ready' | 'otp' | 'onboarding'; skippedAvatar: boolean; message?: string };
+  caregiver: Caregiver | null; stage: 'ready' | 'otp' | 'onboarding'; skippedAvatar: boolean; message?: string; deletionNoticeUntil?: number };
 export class SessionFailure extends Error {
   constructor(readonly kind: 'invalid' | 'renewable' | 'network' | 'storage' | 'canceled') {
     super(kind === 'invalid' ? 'Tu sesión terminó. Verifica tu correo para volver a entrar.'
@@ -150,17 +150,22 @@ export class SessionManager {
     if (this.pendingGrant) { const p = this.pendingGrant; await this.establish(p.grant, p.stage, p.skipped); return; }
     await this.restore();
   }
-  private async invalidate() {
+  private async invalidate(accountDeleted = false) {
     this.epoch++;
     this.grant = null; this.pendingGrant = null;
     try {
       await this.mutate(current => ({ ...current, active: null }));
-      this.publish({ status: 'anonymous', caregiver: null, stage: 'ready', skippedAvatar: false });
+      this.publish({ status: 'anonymous', caregiver: null, stage: 'ready', skippedAvatar: false,
+        ...(accountDeleted ? { deletionNoticeUntil: Date.now() + 3000 } : {}) });
     } catch (error) {
       this.publish({ status: 'storage-error', caregiver: null, stage: 'ready', skippedAvatar: false, message: new SessionFailure('storage').message });
       throw error;
     }
   }
+  async finishAccountDeletion(expectedRevision: number) {
+    if (expectedRevision === this.epoch) await this.invalidate(true);
+  }
+
   async logout() {
     // Observers start cleanup with the current identity; never delay offline logout.
     this.exitListeners.forEach(listener => { try { listener(); } catch { /* Cleanup is best effort. */ } });
@@ -189,10 +194,11 @@ export class SessionManager {
     return this.refresh();
   }
   async check() {
+    const revision = this.epoch;
     const token = await this.access();
     try { return await this.validateAccess(token); }
     catch (error) {
-      if (error instanceof SessionFailure && error.kind === 'invalid') await this.invalidate();
+      if (revision === this.epoch && error instanceof SessionFailure && error.kind === 'invalid') await this.invalidate();
       throw error;
     }
   }

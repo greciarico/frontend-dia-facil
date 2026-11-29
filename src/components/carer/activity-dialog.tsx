@@ -8,8 +8,8 @@ import { useAppTheme } from '@/theme/use-theme';
 import { accountStyles } from './account-layout';
 import { AreaIcon } from './area-icon';
 
-export function ActivityDialog({ title, onClose, children, description, centered = false, decoration, showClose = false, avoidKeyboard = false, compact = false, respectSafeArea = false, closeLabel = 'Cancelar y cerrar diálogo' }: {
-  title: ReactNode; onClose: () => void; children: ReactNode; description?: string; closeLabel?: string;
+export function ActivityDialog({ title, onClose, children, description, descriptionSpacing, centered = false, decoration, showClose = false, avoidKeyboard = false, compact = false, respectSafeArea = false, closeLabel = 'Cancelar y cerrar diálogo' }: {
+  title: ReactNode; onClose: () => void; children: ReactNode; description?: string; descriptionSpacing?: number; closeLabel?: string;
   centered?: boolean; decoration?: ReactNode; showClose?: boolean; avoidKeyboard?: boolean; compact?: boolean;
   respectSafeArea?: boolean;
 }) {
@@ -26,7 +26,8 @@ export function ActivityDialog({ title, onClose, children, description, centered
       <Text ref={heading} accessible accessibilityRole="header"
         style={[accountStyles.title, (showClose || centered) && styles.stepTitle,
           showClose && !centered && styles.withClose, centered && styles.centered, { color: colors.text.primary }]}>{title}</Text>
-      {description && <Text style={[accountStyles.small, centered && styles.centered, { color: colors.text.secondary }]}>{description}</Text>}
+      {description && <Text style={[accountStyles.small, centered && styles.centered, { color: colors.text.secondary },
+        descriptionSpacing !== undefined && { marginBottom: descriptionSpacing - (compact ? spacing.md : spacing.lg) }]}>{description}</Text>}
       {children}
     </View>
   </ScrollView>;

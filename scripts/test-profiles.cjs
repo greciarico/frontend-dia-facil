@@ -395,7 +395,10 @@ test('detail GET reuses private transport and rejects wrong IDs, malformed succe
 test('detail screen renders real data only after GET, handles recovery/404 and has a clean avatar', () => {
   let state = { status: 'loading' }; let id = '12'; let retries = 0;
   const navigations = [];
+  let deleteOpen = false;
   const screen = load('app/(cuidador-autenticado)/(principal)/perfiles/[idPerfilUsuario]/index.tsx', { ...styling,
+    react: { useState: () => [deleteOpen, value => { deleteOpen = value; }] },
+    '@/components/carer/delete-profile-dialog': { DeleteProfileDialog: 'DeleteDialog' },
     'expo-router': { Stack: { Screen: 'Screen' }, router: { dismissTo: value => navigations.push(value), push: value => navigations.push(value) }, useLocalSearchParams: () => ({ idPerfilUsuario: id }) },
     '@/components/carer/area-header': { AreaHeader: 'Header' }, '@/components/carer/profile-actions': { ProfileActions: 'Actions' },
     '@/components/carer/profile-avatar': { ProfileAvatar: 'Avatar' },
@@ -410,6 +413,13 @@ test('detail screen renders real data only after GET, handles recovery/404 and h
   assert.equal(nodes(screen()).find(node => node.type === 'Actions').props.id, 12);
   nodes(screen()).find(node => node.type === 'Actions').props.onCreateActivities(12);
   assert.deepEqual(navigations.pop(), profileNavigation.activitiesHref(12));
+  nodes(screen()).find(node => node.type === 'Actions').props.onDeleteProfile();
+  assert.equal(nodes(screen()).find(node => node.type === 'DeleteDialog').props.id, 12);
+  nodes(screen()).find(node => node.type === 'DeleteDialog').props.onClose();
+  assert.ok(!nodes(screen()).some(node => node.type === 'DeleteDialog'));
+  nodes(screen()).find(node => node.type === 'Actions').props.onDeleteProfile();
+  nodes(screen()).find(node => node.type === 'DeleteDialog').props.onRemoved();
+  assert.equal(navigations.pop(), '/perfiles');
   state = { status: 'error' }; nodes(screen()).find(node => node.type === 'Button' && node.props.label === 'Reintentar').props.onPress(); assert.equal(retries, 1);
   state = { status: 'not-found' }; assert.ok(textOf(screen()).includes('No pudimos encontrar los datos de esta persona.'));
   assert.ok(!nodes(screen()).some(node => node.type === 'Button' && node.props.label === 'Reintentar'));

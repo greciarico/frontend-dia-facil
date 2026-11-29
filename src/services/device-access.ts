@@ -3,15 +3,22 @@ import * as Device from 'expo-device';
 import { getHttpClient } from './http';
 import { getApiUrl } from '@/config/env';
 import { deviceStorageKey, readAccess, writeAccess } from './access-storage';
-import { DeviceAccessManager, DeviceFailure } from './device-access-manager';
+import { DeviceAccessManager, DeviceFailure, type RevocationReason } from './device-access-manager';
 import { parseUserLink, validDeviceToken } from '@/utils/user-link';
+
+function revocationReason(code: unknown): RevocationReason | undefined {
+  return code === 'DISPOSITIVO_DESVINCULADO' || code === 'PERFIL_ELIMINADO' ? code : undefined;
+}
 
 function failure(error: unknown): never {
   if (isAxiosError(error)) {
     const code = error.response?.data?.codigo;
     if (error.response?.status === 404 && ['ACTIVIDAD_NO_ENCONTRADA', 'EJECUCION_NO_ENCONTRADA'].includes(code)) throw new DeviceFailure('not-found', code);
     if (error.response?.status === 409 && ['DIA_AGENDA_CAMBIADO', 'GUIA_INICIAL_REQUERIDA', 'RECORRIDO_NO_PERMITIDO', 'GUIA_NO_DISPONIBLE'].includes(code)) throw new DeviceFailure('guide-conflict', code);
-    if (error.response?.status === 401) throw new DeviceFailure(code === 'DISPOSITIVO_DESVINCULADO' ? 'revoked' : 'invalid-access');
+    if (error.response?.status === 401) {
+      const reason = revocationReason(code);
+      throw reason ? new DeviceFailure('revoked', reason, reason) : new DeviceFailure('invalid-access');
+    }
     if (error.response?.status === 422 && error.response.data?.codigo === 'CODIGO_VINCULACION_INVALIDO') throw new DeviceFailure('invalid-code');
     if (error.response?.status === 429) throw new DeviceFailure('rate');
   }
@@ -23,7 +30,7 @@ function deviceLabel() {
   return brand && model?.toLowerCase().startsWith(brand.toLowerCase()) ? model : [brand, model].filter(Boolean).join(' ');
 }
 const linkStatusPath = '/api/dispositivos/vinculacion';
-const knownProblems = new Set(['VINCULACION_NO_VALIDA', 'DISPOSITIVO_DESVINCULADO', 'SERVICIO_NO_DISPONIBLE', 'ACCESO_DENEGADO', 'ERROR_INTERNO']);
+const knownProblems = new Set(['VINCULACION_NO_VALIDA', 'DISPOSITIVO_DESVINCULADO', 'PERFIL_ELIMINADO', 'SERVICIO_NO_DISPONIBLE', 'ACCESO_DENEGADO', 'ERROR_INTERNO']);
 
 function diagnose(stage: string, fields: Record<string, string | number | undefined> = {}) {
   if (typeof __DEV__ !== 'undefined' && __DEV__)
@@ -96,7 +103,8 @@ export function createUserHttpClient() {
   }, async error => {
     if (isAxiosError(error) && error.response?.status === 401 && error.config
       && revisions.get(error.config) === deviceAccess.revision()) {
-      if (error.response.data?.codigo === 'DISPOSITIVO_DESVINCULADO') deviceAccess.revoked();
+      const reason = revocationReason(error.response.data?.codigo);
+      if (reason) deviceAccess.revoked(reason);
       else await deviceAccess.invalidate();
     }
     if (isAxiosError(error) && error.config?.url?.startsWith('/api/usuario/solicitudes-ayuda')) {

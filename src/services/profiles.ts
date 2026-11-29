@@ -71,6 +71,11 @@ export async function editProfile(id: number, revision: number, nombre: string, 
   }
 }
 
+export async function deleteProfile(id: number, signal: AbortSignal) {
+  const response = await getAuthenticatedHttpClient().delete(`/api/perfiles/${id}`, { signal });
+  if (response.status !== 204) throw new Error('No pudimos confirmar la eliminación.');
+}
+
 export async function getProfiles(signal?: AbortSignal) {
   const response = await getAuthenticatedHttpClient().get('/api/perfiles', { signal });
   return parseProfiles(response.data);
