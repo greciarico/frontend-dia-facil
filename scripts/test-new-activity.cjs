@@ -398,6 +398,13 @@ test('new screen loads real profile, routes back to activities and keeps invalid
   assert.equal(nodes(tree).find(node => node.type === 'Time').props.value, 1095);
   assert.equal(nodes(tree).find(node => node.props?.label === 'Crear actividad').props.disabled, true);
   nodes(tree).find(node => node.type === 'Time').props.onChange(1100);
+  render();
+  screen();
+  hardware();
+  const abandon = nodes(screen()).find(node => node.type === 'Dialog' && node.props.title === '¿Salir sin guardar?');
+  assert.ok(abandon);
+  abandon.props.onClose();
+  assert.equal(navigations.length, 0);
   const create = nodes(render()).find(node => node.props?.label === 'Crear actividad');
   assert.equal(create.props.disabled, false);
   creation.error = { kind: 'schedule', conflictName: 'Otra actividad' };
@@ -1227,4 +1234,30 @@ test('FAB keeps one accessible creation entry, fixed circular target and semanti
     assert.equal(full.type,'Button');assert.equal(full.props.label,'Nueva actividad');
     const disabled=component({id:12,floating:true});assert.equal(disabled.props.disabled,true);assert.equal(disabled.props.onPress,undefined);
   }
+});
+
+test('DF-16 routine menu orders actions and explains disabled duplication at capacity', () => {
+  const { ActivityActionsMenu } = load('components/carer/activity-actions-menu.tsx', {
+    ...styling,
+    react: { useRef: initial => ({ current: initial }), useState: initial => [initial, () => {}] },
+    'react-native-svg': { default: 'Svg', Path: 'Path' },
+    './area-icon': { AreaIcon: 'Icon' },
+  });
+  let duplicated = 0;
+  const props = { anchor: { x: 320, y: 100, width: 40, height: 40, trigger: {} },
+    onClose() {}, onEdit() {}, onDelete() {}, onDuplicate() { duplicated++; } };
+  const buttons = reason => nodes(ActivityActionsMenu({ ...props, duplicateDisabledReason: reason }))
+    .filter(node => node.props?.accessibilityRole === 'button');
+  const enabled = buttons(undefined);
+  assert.deepEqual(enabled.map(button => text(button).trim()), ['Editar actividad', 'Duplicar actividad', 'Eliminar actividad']);
+  assert.equal(enabled[1].props.disabled, false);
+  enabled[1].props.onPress();
+  assert.equal(duplicated, 1);
+  const reason = 'Alcanzaste el máximo de 10 actividades.';
+  const disabled = buttons(reason);
+  assert.equal(disabled[1].props.disabled, true);
+  assert.equal(disabled[1].props.accessibilityState.disabled, true);
+  assert.equal(disabled[1].props.accessibilityLabel, 'Duplicar actividad. ' + reason);
+  assert.equal(disabled[0].props.disabled, undefined);
+  assert.equal(disabled[2].props.disabled, undefined);
 });

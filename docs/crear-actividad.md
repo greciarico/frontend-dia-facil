@@ -89,3 +89,11 @@ Validación del ajuste: 103 pruebas frontend, TypeScript y lint correctos.
 ## Capacidad de la rutina (DF-08)
 
 Nueva actividad comprueba la capacidad al entrar y al elegir «Crear otra». Si otra sesión llena la rutina mientras el formulario está abierto, el rechazo por límite conserva el borrador y bloquea otro envío.
+
+## Duplicación y horarios únicos (DF-16 y DF-16.1)
+
+Rutina ofrece «Duplicar actividad» entre Editar y Eliminar. La opción identifica de forma accesible el límite si se alcanzaron diez actividades activas. El formulario precarga la definición, conserva el nombre y los pictogramas y exige una hora disponible. Al guardar, se vuelve a Rutina y se recarga el listado cronológico.
+
+El campo Hora señala las coincidencias al crear, editar o duplicar. En edición se excluye la propia actividad. Si el servidor detecta un conflicto posterior, el formulario conserva el borrador y señala la hora rechazada. Los conflictos heredados se corrigen manualmente.
+
+La responsable validó manualmente la duplicación y la regla en los tres flujos. La última ejecución focalizada aprobó 103 pruebas y cubre el menú, la precarga, el abandono, la hora ocupada, la recuperación del borrador y el regreso a Rutina. Queda pendiente la comprobación específica en pantalla estrecha, con texto ampliado y TalkBack.
