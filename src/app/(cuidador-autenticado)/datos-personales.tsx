@@ -8,6 +8,7 @@ import { ContinueButton } from '@/components/carer/continue-button';
 import { PersonProfileFields, profileFieldLabel } from '@/components/carer/person-profile-fields';
 import { ProfileFlowLayout, profileEditActions } from '@/components/carer/profile-flow-layout';
 import { useSession } from '@/context/session';
+import { DeleteAccount } from '@/components/carer/delete-account';
 import { getDatosPersonales, putDatosPersonales, type DatosPersonales } from '@/services/datos-personales';
 import { EditProfileError, type EditProfileImage } from '@/services/profiles';
 import { derivedColors, radii, sizes, spacing } from '@/theme/tokens';
@@ -44,8 +45,10 @@ export default function DatosPersonalesScreen() {
       {error ? <>
         <AppText accessibilityRole="alert" style={[accountStyles.body, { color: colors.text.secondary }]}>No pudimos cargar tus datos.</AppText>
         <ContinueButton label="Reintentar" onPress={() => void retry()} />
-      </> : <ActivityIndicator accessibilityLabel="Cargando datos personales" color={colors.action.primary} />}
-      <ContinueButton label="Cancelar" variant="secondary" onPress={back} />
+        <ContinueButton label="Cancelar" variant="secondary" onPress={back} />
+      </> : <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+        <ActivityIndicator accessibilityLabel="Cargando datos personales" color={colors.action.primary} />
+      </View>}
     </ProfileFlowLayout>;
 }
 
@@ -128,5 +131,6 @@ function Editor({ datos, reload }: { datos: DatosPersonales; reload: () => Promi
         loading={saving} loadingLabel="Guardando…" />
       <ContinueButton label="Cancelar" variant="secondary" onPress={cancel} disabled={saving} />
     </View>
+    <DeleteAccount disabled={saving} />
   </ProfileFlowLayout>;
 }

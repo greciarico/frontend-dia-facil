@@ -8,19 +8,21 @@ type PrivateConfig = InternalAxiosRequestConfig & { _retried?: boolean; _access?
 export type PrivateRequestOptions = AxiosRequestConfig & { authReplaySafe?: boolean; expectedRevision?: number };
 /** Deliberately drops server detail, Axios config, headers and request/response bodies. */
 export class PrivateHttpError extends Error {
-  constructor(readonly status?: number, readonly codigo?: string, readonly fields: string[] = []) {
+  constructor(readonly status?: number, readonly codigo?: string, readonly fields: string[] = [], readonly retryAfterSeconds?: number) {
     super('No pudimos completar la solicitud.');
   }
 }
-function safeHttpError(error: { response?: { status?: number; data?: { codigo?: unknown; errores?: unknown } } }) {
+function safeHttpError(error: { response?: { status?: number; headers?: Record<string, unknown>; data?: { codigo?: unknown; errores?: unknown } } }) {
   const data = error.response?.data;
-  const allowed = ['SOLICITUD_INVALIDA', 'LIMITE_PERFILES_ALCANZADO', 'PERFIL_NO_ENCONTRADO', 'SERVICIO_NO_DISPONIBLE', 'ERROR_INTERNO', 'ACCESO_DENEGADO',
+  const allowed = ['CODIGO_INCORRECTO', 'DESAFIO_INVALIDO', 'DESAFIO_VENCIDO', 'DESAFIO_AGOTADO', 'SOLICITUD_INVALIDA', 'LIMITE_PERFILES_ALCANZADO', 'PERFIL_NO_ENCONTRADO', 'SERVICIO_NO_DISPONIBLE', 'ERROR_INTERNO', 'ACCESO_DENEGADO',
     'CODIGO_VINCULACION_CAMBIADO', 'RENOVACION_PREMATURA', 'ICONO_NO_ENCONTRADO', 'PICTOGRAMA_INVALIDO', 'CONFLICTO_CREACION', 'LIMITE_ACTIVIDADES_ALCANZADO', 'ACTIVIDAD_MODIFICADA', 'PERFIL_MODIFICADO', 'PICTOGRAMAS_NO_DISPONIBLES'];
   const codigo = typeof data?.codigo === 'string' && allowed.includes(data.codigo) ? data.codigo : undefined;
   const fields = Array.isArray(data?.errores) ? [...new Set(data.errores.flatMap(field =>
     field && typeof field === 'object' && (['nombre', 'avatar', 'hora', 'codigoIcono', 'pasos'].includes(field.campo)
       || /^pasos\[\d+\]\.descripcion$/.test(field.campo)) ? [field.campo as string] : []))] : [];
-  return new PrivateHttpError(error.response?.status, codigo, fields);
+  const raw = error.response?.headers?.['retry-after'];
+  const retryAfter = typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : undefined;
+  return new PrivateHttpError(error.response?.status, codigo, fields, Number.isSafeInteger(retryAfter) ? retryAfter : undefined);
 }
 let client: ReturnType<typeof create> | undefined;
 export function getAuthenticatedHttpClient() {

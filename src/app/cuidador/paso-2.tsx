@@ -1,6 +1,6 @@
 import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, AppState, Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, AppState, Keyboard, StyleSheet, Text, View } from 'react-native';
 
 import { AccountLayout, accountStyles } from '@/components/carer/account-layout';
 import { CodeEnvelope } from '@/components/carer/code-envelope';
@@ -10,9 +10,10 @@ import { OtpInput } from '@/components/carer/otp-input';
 import { useCarerRegistration } from '@/context/carer-registration';
 import { useSession } from '@/context/session';
 import { CodeRequestError, requestCarerCode, verifyCarerCode, type VerifiedCode } from '@/services/carer-auth';
-import { radii, sizes, spacing, typography } from '@/theme/tokens';
+import { radii, spacing, typography } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/use-theme';
-import { emptyOtp, remainingSeconds, resendLabel } from '@/utils/carer-otp';
+import { OtpResend } from '@/components/carer/otp-resend';
+import { emptyOtp, remainingSeconds } from '@/utils/carer-otp';
 
 export default function CarerCodeScreen() {
   const { email, resendAt } = useLocalSearchParams<{ email?: string; resendAt?: string }>();
@@ -135,14 +136,7 @@ function CodeScreen({ email, initialDeadline }: { email: string; initialDeadline
           {message && <Text accessibilityLiveRegion="polite" style={[accountStyles.small, styles.feedback, { color: colors.text.secondary }]}>{message}</Text>}
           <View style={styles.resend}>
             <Text style={[accountStyles.small, { color: colors.text.secondary }]}>¿No recibiste el código?</Text>
-            <Pressable disabled={!canResend} onPress={() => void send('resend')} accessibilityRole="button"
-              accessibilityState={{ disabled: !canResend, busy: operation === 'resend' }}
-              accessibilityLabel={operation === 'resend' ? 'Enviando otro código' : 'Enviar de nuevo'}
-              accessibilityHint={seconds > 0 ? 'Podrás solicitar otro código en ' + seconds + ' segundos.' : undefined}
-              style={styles.resendButton}>
-              <Text style={[accountStyles.small, { color: canResend ? colors.action.primary : colors.text.secondary,
-                textDecorationLine: 'underline' }]}>{operation === 'resend' ? 'Enviando…' : resendLabel(seconds)}</Text>
-            </Pressable>
+            <OtpResend seconds={seconds} disabled={!canResend} sending={operation === 'resend'} onPress={() => void send('resend')} />
           </View>
           <View style={styles.footer}>
             {phase === 'confirmed'
@@ -162,7 +156,6 @@ const styles = StyleSheet.create({
   description: { marginTop: spacing.md, paddingHorizontal: spacing['2xl'] },
   illustration: { alignSelf: 'stretch', alignItems: 'center', marginTop: spacing['2xl'] },
   resend: { alignItems: 'center', marginTop: spacing['3xl'] },
-  resendButton: { minHeight: sizes.touchTarget, justifyContent: 'center', paddingHorizontal: spacing.lg },
   footer: { marginTop: 'auto', paddingTop: spacing['5xl'] },
   confirmed: { textAlign: 'center', marginTop: spacing['2xl'] },
   feedback: { padding: spacing.md, borderRadius: radii.control, marginTop: spacing.md },

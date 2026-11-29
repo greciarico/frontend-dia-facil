@@ -312,3 +312,28 @@ test('push exit cleanup runs synchronously before session revocation without del
   assert.equal(f.manager.getSnapshot().status, 'anonymous');
   assert.deepEqual(JSON.parse(f.raw()).pendingRevocations, [grant().sesion.refreshToken]); off();
 });
+
+test('confirmed account deletion clears the local session without sending a logout request', async () => {
+  const f = fixture();
+  await f.manager.establish(grant());
+  const before = Date.now();
+  await f.manager.finishAccountDeletion(f.manager.revision());
+  assert.ok(f.manager.getSnapshot().deletionNoticeUntil >= before + 3000);
+  assert.equal(f.raw(), null);
+  assert.equal(f.manager.getSnapshot().status, 'anonymous');
+  assert.deepEqual(f.revocations, []);
+  await assert.rejects(f.manager.access());
+});
+
+test('a late rejection from the deleted account does not invalidate a new session', async () => {
+  let reject;
+  const f = fixture({ current: () => new Promise((_, fail) => { reject = fail; }) });
+  await f.manager.establish(grant());
+  const old = f.manager.check();
+  await new Promise(resolve => setImmediate(resolve));
+  await f.manager.finishAccountDeletion(f.manager.revision());
+  await f.manager.establish(grant(1));
+  reject(new SessionFailure('invalid'));
+  await assert.rejects(old);
+  assert.equal(await f.manager.access(), grant(1).sesion.accessToken);
+});
