@@ -5,13 +5,14 @@ import type { ActivityInput } from '@/utils/create-activity';
 import type { PrivateRequestOptions } from './private-http';
 
 export class CreateActivityError extends Error {
-  constructor(readonly kind: 'limit' | 'validation' | 'step-count' | 'not-found' | 'icon' | 'pictogram' | 'conflict' | 'unavailable' | 'uncertain' | 'access') {
+  constructor(readonly kind: 'limit' | 'validation' | 'step-count' | 'not-found' | 'icon' | 'pictogram' | 'conflict' | 'unavailable' | 'source' | 'schedule' | 'uncertain' | 'access', readonly conflictName?: string) {
     super(kind === 'limit' ? activeActivityLimitMessage
       : kind === 'validation' ? 'Revisa el nombre, la hora, el ícono y los pasos.'
       : kind === 'step-count' ? `Agrega entre 1 y ${maximumActivitySteps} pasos.`
       : kind === 'not-found' ? 'No pudimos encontrar los datos de esta persona.'
       : kind === 'icon' ? 'Selecciona un ícono del catálogo.'
       : kind === 'pictogram' ? 'Cambia el pictograma no válido o deja el paso sin imagen.'
+      : kind === 'source' ? 'La actividad original cambió o ya no está disponible. Vuelve a Rutina para iniciar otra copia.'
       : kind === 'conflict' ? 'No pudimos completar la creación. Inténtalo de nuevo.'
       : kind === 'unavailable' ? 'No pudimos validar los pictogramas. Inténtalo de nuevo.'
       : kind === 'access' ? 'No pudimos verificar tu acceso. Inténtalo de nuevo.'
@@ -28,6 +29,8 @@ export async function createActivity(id: number, input: ActivityInput, signal?: 
   } catch (error) {
     if (error instanceof CreateActivityError) throw error;
     if (error instanceof PrivateHttpError) {
+      if (error.status === 409 && error.codigo === 'HORARIO_ACTIVIDAD_OCUPADO') throw new CreateActivityError('schedule', error.actividadEnConflicto);
+      if (input.origen && (error.codigo === 'ACTIVIDAD_NO_ENCONTRADA' || error.codigo === 'ACTIVIDAD_MODIFICADA')) throw new CreateActivityError('source');
       if (error.status === 404 && error.codigo === 'PERFIL_NO_ENCONTRADO') throw new CreateActivityError('not-found');
       if (error.status === 400 && error.codigo === 'SOLICITUD_INVALIDA') throw new CreateActivityError(error.fields?.includes('pasos') ? 'step-count' : 'validation');
       if (error.status === 400 && error.codigo === 'ICONO_NO_ENCONTRADO') throw new CreateActivityError('icon');

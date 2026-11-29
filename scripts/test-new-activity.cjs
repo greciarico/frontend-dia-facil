@@ -250,7 +250,8 @@ test('gallery remains available without suggestions, contains the full catalogue
   }
 });
 
-test('new screen loads real profile, routes back to activities and keeps invalid creation disabled', () => {
+test('new screen loads real profile, routes back to activities and keeps invalid creation disabled', async () => {
+  let origin; let detail;
   let state = { status: 'loading' }; const navigations = []; let hardware; let retried = 0;
   const parentValues = []; let formValues = []; let values = parentValues; let cursor = 0;
   const posted = []; let completed;
@@ -269,7 +270,7 @@ test('new screen loads real profile, routes back to activities and keeps invalid
         return [store[i], action => { store[i] = reducer(store[i], action); }]; },
       useEffect: fn => { fn(); } },
     'expo-router': { Stack: { Screen: 'Screen' }, router: { dismissTo: value => navigations.push(value) },
-      useLocalSearchParams: () => ({ idPerfilUsuario: '12' }), useFocusEffect: fn => fn() },
+      useLocalSearchParams: () => ({ idPerfilUsuario: '12', origen: origin }), useFocusEffect: fn => fn() },
     '@/utils/profile-navigation': navigation, '@/utils/activity-icon-options': options,
     '@/utils/activity-draft': draftUtils,
     '@/utils/create-activity': createUtils,
@@ -291,7 +292,8 @@ test('new screen loads real profile, routes back to activities and keeps invalid
   const editUtils = load('utils/activity-edit.ts', {'./activities': load('utils/activities.ts'), './activity-draft': draftUtils});
   const forms = load('components/carer/activity-definition-form.tsx', {...adapters, '@/utils/activity-edit': editUtils});
   const Screen = load('app/(cuidador-autenticado)/(principal)/perfiles/[idPerfilUsuario]/nueva-actividad.tsx',
-    {...adapters, '@/components/carer/activity-definition-form': forms}).default;
+    {...adapters, '@/components/carer/activity-definition-form': forms,
+      '@/context/session': { useSession: () => ({manager: {revision: () => 1}}) }, '@/services/activity-edit': { getEditableActivity: async () => detail } }).default;
   const screen=()=>{cursor=0;values=parentValues;return Screen();};
   assert.ok(!nodes(screen()).some(node => node.type === 'Input'));
   state = { status: 'error' }; nodes(screen()).find(node => node.props?.label === 'Reintentar').props.onPress(); assert.equal(retried, 1);
@@ -301,7 +303,7 @@ test('new screen loads real profile, routes back to activities and keeps invalid
   nodes(tree).find(node => node.type === 'Screen').props.options.header().props.onBack();
   assert.deepEqual(navigations.pop(), navigation.activitiesHref(12, 'rutina'));
   const form = nodes(tree).find(node => typeof node.type === 'function').type;
-  const formProps=nodes(tree).find(node=>node.type===form).props;
+  let formProps=nodes(tree).find(node=>node.type===form).props;
   const render = () => { cursor = 0; values = formValues; return forms.ActivityDefinitionForm(form(formProps).props); };
   const headings = nodes(render()).filter(node => node.type === 'SectionHeading');
   assert.deepEqual(headings.map(node => [node.props.icon, node.props.title]), [['pencil', 'Nombre de la actividad'], ['clock', 'Hora'], ['imagePlus', 'Elige un ícono']]);
@@ -383,6 +385,36 @@ test('new screen loads real profile, routes back to activities and keeps invalid
   assert.equal(editInput.pasos.length, 7);
   assert.equal(editInput.pasos[0].conservarPictogramaDePaso, 1);
   assert.equal(initial.pasos.length, 8);
+
+  origin = '7';
+  detail = { ...initial, pasos: initial.pasos.slice(0, 2) };
+  parentValues.length = 0;
+  formValues = [];
+  assert.equal(nodes(screen()).find(node => node.type === 'Screen').props.options.title, 'Duplicar actividad');
+  await new Promise(resolve => setImmediate(resolve));
+  formProps = nodes(screen()).find(node => node.type === form).props;
+  tree = render();
+  assert.equal(nodes(tree).find(node => node.type === 'Input').props.value, initial.nombre);
+  assert.equal(nodes(tree).find(node => node.type === 'Time').props.value, 1095);
+  assert.equal(nodes(tree).find(node => node.props?.label === 'Crear actividad').props.disabled, true);
+  nodes(tree).find(node => node.type === 'Time').props.onChange(1100);
+  const create = nodes(render()).find(node => node.props?.label === 'Crear actividad');
+  assert.equal(create.props.disabled, false);
+  creation.error = { kind: 'schedule', conflictName: 'Otra actividad' };
+  create.props.onPress();
+  tree = render();
+  assert.match(nodes(tree).find(node => node.type === 'Time').props.error, /Otra actividad/);
+  assert.equal(nodes(tree).find(node => node.props?.label === 'Crear actividad').props.disabled, true);
+  nodes(tree).find(node => node.type === 'Time').props.onChange(1105);
+  assert.equal(nodes(render()).find(node => node.props?.label === 'Crear actividad').props.disabled, false);
+  creation.error = null;
+  nodes(render()).find(node => node.props?.label === 'Crear actividad').props.onPress();
+  assert.deepEqual(posted.at(-1), { nombre: initial.nombre, hora: '18:25', codigoIcono: 'bread',
+    origen: { idActividad: 7, revision: 2 }, pasos: [
+      { descripcion: 'Paso 1', idArasaac: null, conservarPictogramaDePaso: 1 }, { descripcion: 'Paso 2', idArasaac: null },
+    ] });
+  completed();
+  assert.deepEqual(navigations.pop(), navigation.activitiesHref(12, 'rutina'));
 });
 
 test('DF-03 confirms abandoning creation only for manually added steps and never after saving', () => {
@@ -424,7 +456,8 @@ test('DF-03 confirms abandoning creation only for manually added steps and never
   const editUtils = load('utils/activity-edit.ts', { './activities': load('utils/activities.ts'), './activity-draft': draftUtils });
   const forms = load('components/carer/activity-definition-form.tsx', { ...adapters, '@/utils/activity-edit': editUtils });
   const Screen = load('app/(cuidador-autenticado)/(principal)/perfiles/[idPerfilUsuario]/nueva-actividad.tsx',
-    { ...adapters, '@/components/carer/activity-definition-form': forms }).default;
+    { ...adapters, '@/components/carer/activity-definition-form': forms,
+      '@/context/session': { useSession: () => ({manager: {revision: () => 1}}) }, '@/services/activity-edit': {} }).default;
   const screen = () => { cursor = 0; values = parentValues; return Screen(); };
   const activityForm = nodes(screen()).find(node => typeof node.type === 'function').type;
   const definitionProps = () => activityForm(nodes(screen()).find(node => node.type === activityForm).props).props;

@@ -10,6 +10,8 @@ import { AreaHeader } from '@/components/carer/area-header';
 import { AreaIcon } from '@/components/carer/area-icon';
 import { ContinueButton } from '@/components/carer/continue-button';
 import { useSession } from '@/context/session';
+import { getActivities } from '@/services/activities';
+import type { ActivitySummary } from '@/utils/activities';
 import { ActivityEditError, getEditableActivity, updateActivity } from '@/services/activity-edit';
 import { matchesSaved, type EditActivityInput, type EditableActivity } from '@/utils/activity-edit';
 import { activitiesHref, validProfileId } from '@/utils/profile-navigation';
@@ -43,6 +45,8 @@ function Editor({ profile, id, back }: { profile: number; id: number; back: () =
   const pending = useRef<AbortController | null>(null);
   const sent = useRef<EditActivityInput | null>(null);
   const [activity, setActivity] = useState<EditableActivity>();
+  const [activities, setActivities] = useState<ActivitySummary[]>([]);
+  const [submittedHour, setSubmittedHour] = useState<string>();
   const [loadError, setLoadError] = useState('');
   const [failure, setFailure] = useState<ActivityEditError>();
   const [latest, setLatest] = useState<EditableActivity>();
@@ -54,8 +58,12 @@ function Editor({ profile, id, back }: { profile: number; id: number; back: () =
   useEffect(() => {
     const controller = new AbortController();
     const revision = manager.revision();
-    void getEditableActivity(profile, id, revision, controller.signal).then(data => {
-      if (!controller.signal.aborted && manager.revision() === revision) setActivity(data);
+    void Promise.all([getEditableActivity(profile, id, revision, controller.signal),
+      getActivities(profile, controller.signal, revision)]).then(([data, routine]) => {
+      if (!controller.signal.aborted && manager.revision() === revision) {
+        setActivities(routine.actividades);
+        setActivity(data);
+      }
     }).catch(error => {
       if (!controller.signal.aborted && manager.revision() === revision)
         setLoadError(error instanceof ActivityEditError ? error.message : 'No pudimos cargar la actividad.');
@@ -78,6 +86,7 @@ function Editor({ profile, id, back }: { profile: number; id: number; back: () =
     try {
       if (input) {
         sent.current = input;
+        setSubmittedHour(input.hora);
         const data = await updateActivity(profile, id, activity.revision, input, sessionRevision, controller.signal);
         if (current()) accept(data, explanation(data.estadoHoy)?.description ?? 'Los cambios ya están disponibles.');
       } else {
@@ -110,7 +119,8 @@ function Editor({ profile, id, back }: { profile: number; id: number; back: () =
   const requiresRead = failure?.kind === 'conflict' || failure?.kind === 'uncertain';
   return <GestureHandlerRootView style={{ flex: 1 }}>
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <ActivityDefinitionForm key={formKey} initial={activity} busy={busy}
+    <ActivityDefinitionForm key={formKey} initial={activity} busy={busy} activities={activities} excludeActivity={id}
+      rejectedSchedule={submittedHour && failure?.kind === "schedule" ? { time: submittedHour, name: failure.conflictName } : undefined}
       intro={notice && <View style={[styles.notice, { backgroundColor: colors.welcome.intro }]}>
         <AreaIcon name="info" size={sizes.iconSmall} color={colors.action.primary} />
         <View style={styles.noticeCopy}>
@@ -120,7 +130,7 @@ function Editor({ profile, id, back }: { profile: number; id: number; back: () =
       </View>}
       actions={(input, invalid) => <View style={{ gap: spacing.md }}>
         {invalid && <AppText style={{ color: colors.text.secondary }}>{invalid}</AppText>}
-        {failure && <AppText accessibilityRole="alert" style={{ color: colors.text.secondary }}>{failure.message}</AppText>}
+        {failure && failure.kind !== "schedule" && <AppText accessibilityRole="alert" style={{ color: colors.text.secondary }}>{failure.message}</AppText>}
         {requiresRead && <ContinueButton label="Consultar versión guardada" variant="secondary" disabled={busy} onPress={() => void operate()} />}
         <ContinueButton label="Guardar cambios" loadingLabel="Guardando cambios…" loading={busy}
           disabled={!input || requiresRead || failure?.kind === 'not-found'} onPress={() => { if (input) void operate(input); }} />

@@ -2,7 +2,8 @@ import { activityNameError, type ActivityIconOption } from './activity-icon-opti
 import { maximumActivitySteps, stepDescriptionError, type DraftStep } from './activity-draft';
 
 export type ActivityInput = { nombre: string; hora: string; codigoIcono: string;
-  pasos: { descripcion: string; idArasaac: number | null }[] };
+  origen?: { idActividad: number; revision: number };
+  pasos: { descripcion: string; idArasaac: number | null; conservarPictogramaDePaso?: number }[] };
 export function activityInputError(name: string, time: number | null, icon: ActivityIconOption | null, steps: DraftStep[], allowLegacyPictogram = false) {
   if (activityNameError(name)) return activityNameError(name);
   if (time === null || !Number.isInteger(time) || time < 0 || time >= 24 * 60) return 'Selecciona una hora.';

@@ -2,30 +2,53 @@ import { ActivityDefinitionForm } from '@/components/carer/activity-definition-f
 import { carerPeopleCopy } from '@/constants/carer-people-copy';
 import { AppText as Text } from '@/components/app-text';
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { accountStyles } from '@/components/carer/account-layout';
 import { ActivityDialog } from '@/components/carer/activity-dialog';
 import { ActivityCreatedModal } from '@/components/carer/activity-created-modal';
 import { StepDialogActions } from '@/components/carer/step-dialog-actions';
+import { useSession } from '@/context/session';
+import { ActivityEditError, getEditableActivity } from '@/services/activity-edit';
+import type { EditableActivity } from '@/utils/activity-edit';
 import { useCreateActivity } from '@/hooks/use-create-activity';
 import { AreaHeader } from '@/components/carer/area-header';
 import { ContinueButton } from '@/components/carer/continue-button';
 import { ProfileAvatar } from '@/components/carer/profile-avatar';
 import { useProfileActivities } from '@/hooks/use-profile-activities';
-import { activeActivityLimitMessage, maximumActiveActivities } from '@/utils/activities';
+import { activeActivityLimitMessage, maximumActiveActivities, type ActivitySummary } from '@/utils/activities';
 import { layout, sizes, spacing } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/use-theme';
 import { activitiesHref, validProfileId } from '@/utils/profile-navigation';
 
 export default function NewActivityScreen() {
-  const params = useLocalSearchParams<{ idPerfilUsuario?: string }>();
+  const params = useLocalSearchParams<{ idPerfilUsuario?: string; origen?: string }>();
   const id = validProfileId(params.idPerfilUsuario);
+  const duplicate = params.origen !== undefined;
+  const sourceId = validProfileId(params.origen);
+  const title = duplicate ? 'Duplicar actividad' : 'Nueva actividad';
+  const { manager } = useSession();
+  const [source, setSource] = useState<{ profileId: number; sourceId: number; value: EditableActivity }>();
+  const [sourceError, setSourceError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const initial = source && source.profileId === id && source.sourceId === sourceId ? source.value : undefined;
   const { state, reload } = useProfileActivities(id);
   const { colors } = useAppTheme();
   const profile = state.status === 'ready' ? state.profile : undefined;
   const atLimit = state.status === 'ready' && state.data.actividades.length >= maximumActiveActivities;
+  useEffect(() => {
+    if (!id || !sourceId || initial || atLimit || state.status !== 'ready') return;
+    const controller = new AbortController();
+    const revision = manager.revision();
+    const current = () => !controller.signal.aborted && manager.revision() === revision;
+    void getEditableActivity(id, sourceId, revision, controller.signal).then(value => {
+      if (current()) setSource({ profileId: id, sourceId, value });
+    }).catch(error => {
+      if (current()) setSourceError(error instanceof ActivityEditError ? error.message : 'No pudimos cargar la actividad original.');
+    });
+    return () => controller.abort();
+  }, [id, sourceId, initial, manager, atLimit, state.status, attempt]);
   const [success, setSuccess] = useState<{ id: number; name: string; leaving?: boolean } | null>(null);
   const successHandled = useRef(false);
   const confirmed = success?.id === id ? success : null;
@@ -60,21 +83,30 @@ export default function NewActivityScreen() {
     return () => listener.remove();
   }, [requestLeave]));
   return <>
-    <Stack.Screen options={{ title: 'Nueva actividad', header: () => <AreaHeader title="Nueva actividad" showNotifications={false}
+    <Stack.Screen options={{ title, header: () => <AreaHeader title={title} showNotifications={false}
       onBack={requestLeave} backLabel="Volver a las actividades" rightContent={profile ? <View accessible accessibilityLabel={`Avatar de ${profile.nombre}`}>
         <ProfileAvatar name={profile.nombre} avatar={profile.avatar} photoPath={profile.tieneFoto ? `/api/perfiles/${profile.idPerfilUsuario}/foto?revision=${profile.revision ?? 1}` : undefined} size={sizes.touchTarget - spacing.sm} />
       </View> : undefined} /> }} />
     <GestureHandlerRootView style={styles.flex}>
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        {confirmed ? <View style={styles.flex} /> : state.status === 'ready' && !atLimit ? <ActivityForm key={state.profile.idPerfilUsuario} id={state.profile.idPerfilUsuario}
+        {confirmed ? <View style={styles.flex} /> : state.status === 'ready' && !atLimit && (!duplicate || initial) ? <ActivityForm key={[state.profile.idPerfilUsuario, sourceId].join(':')} initial={initial} activities={state.data.actividades} id={state.profile.idPerfilUsuario}
           onManualStepsChange={setHasManualSteps} onExit={requestLeave}
           onCreated={() => { setHasManualSteps(false); setConfirmExit(false); Keyboard.dismiss(); successHandled.current = false;
+            if (duplicate) { leave(); return; }
             setSuccess({ id: state.profile.idPerfilUsuario, name: state.profile.nombre }); }} /> : <ScrollView contentContainerStyle={styles.content}><View style={styles.feedback}>
           {state.status === 'loading' ? <View accessible accessibilityLabel="Cargando actividades" accessibilityState={{ busy: true }}>
             <ActivityIndicator color={colors.action.primary} />
           </View> : atLimit ? <>
             <Text style={[accountStyles.body, { color: colors.text.secondary }]}>{activeActivityLimitMessage}</Text>
             <ContinueButton label="Ver actividades" onPress={requestLeave} />
+          </> : duplicate && state.status === 'ready' ? <>
+            {!sourceId || sourceError ? <>
+              <Text accessibilityRole="alert" style={[accountStyles.body, { color: colors.text.secondary }]}>
+                {sourceError || 'No pudimos encontrar la actividad original.'}
+              </Text>
+              {sourceId && <ContinueButton label="Reintentar" onPress={() => { setSourceError(''); setAttempt(value => value + 1); }} />}
+              <ContinueButton label="Ver actividades" variant="secondary" onPress={requestLeave} />
+            </> : <ActivityIndicator accessibilityLabel="Cargando actividad original" color={colors.action.primary} />}
           </> : <>
             <Text accessibilityRole="alert" style={[accountStyles.body, { color: colors.text.secondary }]}>
               {state.status === 'not-found' ? 'No pudimos encontrar los datos de esta persona.' : 'No pudimos cargar las actividades. Inténtalo de nuevo.'}
@@ -95,26 +127,36 @@ export default function NewActivityScreen() {
 }
 
 
-function ActivityForm({ id, onCreated, onManualStepsChange, onExit }: {
-  id: number; onCreated: () => void; onManualStepsChange: (hasManualSteps: boolean) => void; onExit: () => void;
+function ActivityForm({ id, initial, activities, onCreated, onManualStepsChange, onExit }: {
+  id: number; initial?: EditableActivity; activities: ActivitySummary[]; onCreated: () => void; onManualStepsChange: (hasManualSteps: boolean) => void; onExit: () => void;
 }) {
   const { colors } = useAppTheme();
   const creation = useCreateActivity(id, onCreated);
   const [confirmRetry, setConfirmRetry] = useState(false);
+  const [submittedHour, setSubmittedHour] = useState<string>();
+  const rejectedSchedule = submittedHour && creation.error?.kind === "schedule"
+    ? { time: submittedHour, name: creation.error.conflictName } : undefined;
   const atLimit = creation.error?.kind === 'limit';
-  return <ActivityDefinitionForm busy={creation.sending} onManualStepsChange={onManualStepsChange}
-    intro={<Text style={[accountStyles.body, { color: colors.text.secondary }]}>Agrega una nueva actividad a su agenda.</Text>}
+  return <ActivityDefinitionForm initial={initial} activities={initial && !activities.some(a => a.idActividad === initial.idActividad)
+    ? [...activities, initial] : activities} rejectedSchedule={rejectedSchedule} busy={creation.sending}
+    onManualStepsChange={initial ? undefined : onManualStepsChange} onDraftChange={initial ? onManualStepsChange : undefined}
+    intro={<Text style={[accountStyles.body, { color: colors.text.secondary }]}>{initial ? 'Elige un nuevo horario y personaliza la actividad si lo necesitas' : 'Agrega una nueva actividad a su agenda.'}</Text>}
     actions={(input, invalid) => {
-      const submit = () => { if (input && !creation.sending && !atLimit) void creation.submit(input); };
+      const sourceUnavailable = creation.error?.kind === 'source';
+      const submit = () => {
+        if (!input || creation.sending || atLimit || sourceUnavailable) return;
+        setSubmittedHour(input.hora);
+        void creation.submit(initial ? { ...input, origen: { idActividad: initial.idActividad, revision: initial.revision } } : input);
+      };
       return <View style={styles.feedback}>
         {invalid && <Text style={[accountStyles.small, { color: colors.text.secondary }]}>{invalid}</Text>}
-        {creation.error && <>
+        {creation.error && creation.error.kind !== "schedule" && <>
           <Text accessibilityRole="alert" style={[accountStyles.small, { color: atLimit ? colors.text.secondary : colors.status.error }]}>{creation.error.message}</Text>
-          {(creation.error.kind === 'uncertain' || creation.error.kind === 'not-found') && <ContinueButton variant="secondary"
+          {(creation.error.kind === 'uncertain' || creation.error.kind === 'not-found' || sourceUnavailable) && <ContinueButton variant="secondary"
             label="Ver actividades" onPress={onExit} />}
         </>}
         <ContinueButton label="Crear actividad" loadingLabel="Creando actividad…" loading={creation.sending}
-          disabled={!input || atLimit || creation.error?.kind === 'not-found'}
+          disabled={!input || sourceUnavailable || atLimit || creation.error?.kind === 'not-found'}
           onPress={() => creation.error?.kind === 'uncertain' ? setConfirmRetry(true) : submit()} />
         {confirmRetry && <ActivityDialog title="¿Volver a intentar?" showClose onClose={() => setConfirmRetry(false)}>
           <Text style={[accountStyles.body, { color: colors.text.secondary }]}>La solicitud anterior podría haberse completado. Si vuelves a enviarla, podrías crear otra actividad. Revisa primero tus actividades.</Text>
