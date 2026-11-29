@@ -15,7 +15,7 @@ export default function CarerUnderstandingScreen() {
   return <View style={[styles.page, { backgroundColor: colors.background.primary }]}>
     <AreaHeader title="Comprender mejor" backLabel="Volver a Apoyo" showNotifications={false}
       onBack={() => router.dismissTo('/apoyo-cuidador')}
-      rightContent={<AccountAvatar name={caregiver?.nombre ?? ''} avatarId={caregiver?.avatarId ?? null} size={sizes.touchTarget} />} />
+      rightContent={<AccountAvatar name={caregiver?.nombre ?? ''} avatarId={caregiver?.avatarId ?? null} photoPath={caregiver?.tieneFoto ? `/api/auth/cuidadores/foto?revision=${caregiver.revision ?? 1}` : undefined} size={sizes.touchTarget} />} />
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
       <View style={styles.intro}>
         <AreaIcon name="support" color={colors.action.primary} size={sizes.touchTarget} />
