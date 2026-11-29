@@ -11,7 +11,7 @@ import { ActivityDialog } from './activity-dialog';
 import { AreaIcon } from './area-icon';
 import { ContinueButton } from './continue-button';
 
-export function ActivityTimeField({ value, onChange }: { value: number | null; onChange: (minutes: number) => void }) {
+export function ActivityTimeField({ value, onChange, error }: { value: number | null; onChange: (minutes: number) => void; error?: string }) {
   const { colors, scheme } = useAppTheme();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(() => localTimeDate(value));
@@ -35,10 +35,11 @@ export function ActivityTimeField({ value, onChange }: { value: number | null; o
   function close() { active.current = false; setOpen(false); }
   return <>
     <Pressable accessibilityRole="button" accessibilityLabel={`Hora de la actividad. ${formatActivityTime(value)}`}
-      accessibilityHint="Abre el selector de hora" onPress={choose} style={[styles.field, { borderColor: colors.border.decorative }]}>
+      accessibilityHint={error ?? "Abre el selector de hora"} onPress={choose} style={[styles.field, { borderColor: error ? colors.status.error : colors.border.decorative }]}>
       <Text style={[accountStyles.body, styles.label, { color: value === null ? colors.text.secondary : colors.text.primary }]}>{formatActivityTime(value)}</Text>
       <AreaIcon name="clock" color={colors.text.secondary} size={sizes.iconSmall} />
     </Pressable>
+    {error && <Text accessibilityRole="alert" style={[accountStyles.small, { color: colors.status.error }]}>{error}</Text>}
     {open && <ActivityDialog title="Hora de la actividad" onClose={close}>
       <DateTimePicker mode="time" display="spinner" value={pending} themeVariant={scheme}
         accessibilityLabel="Selecciona la hora de la actividad" onValueChange={(_event, date) => setPending(date)} />

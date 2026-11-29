@@ -4,7 +4,7 @@ import { parseEditableActivity, type EditActivityInput } from '@/utils/activity-
 const path = (profile: number, id: number) => `/api/perfiles/${profile}/actividades/${id}`;
 
 export class ActivityEditError extends Error {
-  constructor(readonly kind: 'not-found' | 'conflict' | 'rejected' | 'uncertain') {
+  constructor(readonly kind: 'not-found' | 'conflict' | 'rejected' | 'schedule' | 'uncertain', readonly conflictName?: string) {
     super(kind === 'not-found' ? 'Esta actividad no está disponible.'
       : kind === 'conflict' ? 'La actividad cambió en otra sesión.'
       : kind === 'rejected' ? 'No pudimos guardar los cambios. Revisa los datos e inténtalo de nuevo.'
@@ -31,6 +31,7 @@ export async function updateActivity(profile: number, id: number, revision: numb
   } catch (error) {
     if (error instanceof PrivateHttpError) {
       if (error.status === 404) throw new ActivityEditError('not-found');
+      if (error.status === 409 && error.codigo === 'HORARIO_ACTIVIDAD_OCUPADO') throw new ActivityEditError('schedule', error.actividadEnConflicto);
       if (error.status === 409 && error.codigo === 'ACTIVIDAD_MODIFICADA') throw new ActivityEditError('conflict');
       if (error.status === 400 || error.status === 409 || error.status === 401 || error.status === 403)
         throw new ActivityEditError('rejected');

@@ -87,7 +87,15 @@ export default function ProfileActivitiesScreen() {
     </View> : id ? <ActivityFollowUp profileId={id} data={followUp.state?.data} calendar={followUp.calendar} status={followUp.state?.status ?? 'loading'}
       reload={followUp.reload} onDate={setDate} onRoutine={() => setSelected('rutina')} /> :
       <ContinueButton label={carerPeopleCopy.back} onPress={back} />}
-    {tab === 'rutina' && menu && id && <ActivityActionsMenu anchor={menu.anchor} onClose={() => setMenu(undefined)} onDelete={() => {
+    {tab === 'rutina' && menu && id && <ActivityActionsMenu anchor={menu.anchor}
+      duplicateDisabledReason={atLimit ? activeActivityLimitMessage : undefined}
+      onDuplicate={() => {
+        if (atLimit) return;
+        setMenu(undefined);
+        setSelected('rutina');
+        router.push({ pathname: '/perfiles/[idPerfilUsuario]/nueva-actividad',
+          params: { idPerfilUsuario: String(id), origen: String(menu.id) } });
+      }} onClose={() => setMenu(undefined)} onDelete={() => {
       if (profile) setDeletion({ profileId: id, activityId: menu.id, person: profile.nombre });
       setMenu(undefined);
     }} onEdit={() => {

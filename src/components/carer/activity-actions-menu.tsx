@@ -11,8 +11,8 @@ export type ActivityMenuAnchor = { x: number; y: number; width: number; height: 
 const pointerHeight = spacing.md / 2;
 const pointerWidth = spacing.md;
 
-export function ActivityActionsMenu({ anchor, onClose, onEdit, onDelete }: {
-  anchor: ActivityMenuAnchor; onClose: () => void; onEdit: () => void; onDelete: () => void;
+export function ActivityActionsMenu({ anchor, onClose, onEdit, onDuplicate, duplicateDisabledReason, onDelete }: {
+  anchor: ActivityMenuAnchor; onClose: () => void; onEdit: () => void; onDuplicate: () => void; duplicateDisabledReason?: string; onDelete: () => void;
 }) {
   const { colors } = useAppTheme();
   const window = useWindowDimensions();
@@ -53,6 +53,15 @@ export function ActivityActionsMenu({ anchor, onClose, onEdit, onDelete }: {
           <Pressable ref={action} accessibilityRole="button" onPress={onEdit} style={styles.item}>
             <AreaIcon name="pencil" color={colors.action.primary} />
             <AppText style={{ color: colors.text.primary, flexShrink: 1 }}>Editar actividad</AppText>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={onDuplicate} disabled={!!duplicateDisabledReason}
+            accessibilityState={{ disabled: !!duplicateDisabledReason }}
+            accessibilityLabel={duplicateDisabledReason ? `Duplicar actividad. ${duplicateDisabledReason}` : 'Duplicar actividad'}
+            style={[styles.item, styles.separator, { borderColor: colors.border.decorative }]}>
+            <AreaIcon name="copy" color={duplicateDisabledReason ? colors.text.disabled : colors.action.primary} />
+            <AppText style={{ color: duplicateDisabledReason ? colors.text.disabled : colors.text.primary, flexShrink: 1 }}>
+              Duplicar actividad
+            </AppText>
           </Pressable>
           <Pressable accessibilityRole="button" onPress={onDelete}
             style={[styles.item, styles.separator, { borderColor: colors.border.decorative }]}>
