@@ -7,14 +7,14 @@ import { useSession } from './session';
 import { useDeviceAccess } from './device-access';
 import { installationId, notificationsNative, pushRefresh, pushSupported, registerPush, unregisterPush, getPushRegistration, readPushPreference, writePushPreference, type PushPreference } from '@/services/carer-push';
 import { PrivateHttpError } from '@/services/private-http';
-import { getNotification } from '@/services/carer-notifications';
+import { getNotification, getUnreadCount } from '@/services/carer-notifications';
 import { parsePushIntent, pushDecision, PushIntents } from '@/utils/push-intent';
 
 const PUSH_RECONCILE_TIMEOUT_MS = 45_000;
 
 type Status = 'unsupported' | 'idle' | 'checking' | 'denied' | 'enabled' | 'error' | 'disabled' | 'disable-pending';
 type PushStage = 'canal' | 'permisos' | 'token-nativo' | 'token-expo' | 'almacenamiento' | 'registro';
-const Context = createContext({ status: 'idle' as Status, enabled: false, busy: false, deactivate: () => {}, errorStage: null as PushStage | null, errorCode: null as 'TIEMPO_AGOTADO' | 'VALIDACION' | 'OPERACION_FALLIDA' | null, activate: () => {}, refresh: () => {}, settings: () => {}, visible: (_ids: number[]) => {} });
+const Context = createContext({ status: 'idle' as Status, enabled: false, busy: false, unreadCount: 0, deactivate: () => {}, errorStage: null as PushStage | null, errorCode: null as 'TIEMPO_AGOTADO' | 'VALIDACION' | 'OPERACION_FALLIDA' | null, activate: () => {}, refresh: () => {}, settings: () => {}, visible: (_ids: number[]) => {} });
 export const useCarerPush = () => useContext(Context);
 export function CarerPushProvider({ children }: { children: ReactNode }) {
   const session = useSession(), device = useDeviceAccess(), navigation = useRootNavigationState();
@@ -30,10 +30,18 @@ export function CarerPushProvider({ children }: { children: ReactNode }) {
   const [wake, setWake] = useState(0); const action = useRef<(explicit: boolean) => void>(() => {});
   const disableAction = useRef<() => void>(() => {});
   const registration = useRef<{ idRegistro: number; generacion: number; idCuidador: number; sessionRevision: number } | null>(null);
+  const unreadController = useRef<AbortController | null>(null);
+  const unreadRefreshing = useRef(false);
+  const unreadPending = useRef(false);
+  const unreadOwner = useRef(owner);
+  const refreshUnreadRef = useRef<() => void>(() => {});
+  const [unread, setUnread] = useState<{ owner?: number; revision: number; count: number }>({ revision: -1, count: 0 });
+  const unreadCount = unread.owner === owner && unread.revision === revision ? unread.count : 0;
   useEffect(() => session.manager.onExit(() => {
     // Session revocation already has durable offline retry in SessionManager.
     // Do not schedule an authenticated DELETE after logout changed identity.
     current.current = undefined; registration.current = null; setConfirmed(null); visibleIds.current = [];
+    unreadController.current?.abort(); unreadController.current = null; unreadRefreshing.current = false; unreadPending.current = false;
     activeRequest.current?.abort(); action.current = () => {}; disableAction.current = () => {};
     intents.current = new PushIntents();
     if (!pushSupported()) return;
@@ -42,7 +50,38 @@ export function CarerPushProvider({ children }: { children: ReactNode }) {
       await n.clearLastNotificationResponseAsync();
     }).catch(() => undefined);
   }), [session.manager]);
-  useEffect(() => { current.current = owner; }, [owner]);
+  useEffect(() => { current.current = owner; unreadOwner.current = owner; }, [owner]);
+  const refreshUnread = useCallback(() => {
+    if (owner === undefined || unreadOwner.current !== owner) return;
+    if (unreadRefreshing.current) { unreadPending.current = true; return; }
+    const requested = session.manager.revision();
+    if (requested !== revision) return;
+    const controller = new AbortController();
+    unreadController.current = controller; unreadRefreshing.current = true;
+    void getUnreadCount(controller.signal, requested).then(count => {
+      if (controller.signal.aborted || session.manager.revision() !== requested || unreadOwner.current !== owner) return;
+      setUnread({ owner, revision: requested, count });
+    }).catch(() => undefined).finally(() => {
+      if (unreadController.current !== controller) return;
+      unreadController.current = null; unreadRefreshing.current = false;
+      if (unreadPending.current) {
+        unreadPending.current = false;
+        if (!controller.signal.aborted && session.manager.revision() === requested && unreadOwner.current === owner) refreshUnreadRef.current();
+      }
+    });
+  }, [owner, revision, session.manager]);
+  useEffect(() => { refreshUnreadRef.current = refreshUnread; }, [refreshUnread]);
+  useEffect(() => {
+    unreadController.current?.abort(); unreadController.current = null;
+    unreadRefreshing.current = false; unreadPending.current = false;
+    if (owner === undefined) return;
+    refreshUnread();
+    return () => {
+      unreadController.current?.abort(); unreadController.current = null;
+      unreadRefreshing.current = false; unreadPending.current = false;
+    };
+  }, [owner, revision, refreshUnread]);
+  useEffect(() => pushRefresh.subscribe(refreshUnread), [refreshUnread]);
   useEffect(() => {
     if (!pushSupported()) return;
     let alive = true;
@@ -213,9 +252,9 @@ export function CarerPushProvider({ children }: { children: ReactNode }) {
       visibleIds.current = []; registration.current = null;
       void notificationsNative().then(n => n.dismissAllNotificationsAsync()).catch(() => undefined);
     }
-    subscriptions.push(AppState.addEventListener('change', value => { if (value === 'active') { void reconcile(false); setWake(v => v + 1); } }));
+    subscriptions.push(AppState.addEventListener('change', value => { if (value === 'active') { void reconcile(false); setWake(v => v + 1); refreshUnread(); } }));
     return () => { alive = false; controller.abort(); action.current = () => {}; disableAction.current = () => {}; subscriptions.forEach(s => s.remove()); };
-  }, [owner, revision, session.manager]);
+  }, [owner, revision, session.manager, refreshUnread]);
   useEffect(() => {
     const intent = intents.current.pending;
     if (!intent) return;
@@ -237,5 +276,5 @@ export function CarerPushProvider({ children }: { children: ReactNode }) {
   }, [owner, revision, session.manager, navigation?.key, wake]);
   const visible = useCallback((ids: number[]) => { visibleIds.current = ids; }, []);
   const refresh = useCallback(() => action.current(false), []);
-  return <Context.Provider value={{ status: owner || status === 'unsupported' ? status : 'idle', enabled: !!owner && confirmed?.owner === owner && confirmed.revision === revision, busy: status === 'checking', deactivate: () => disableAction.current(), errorStage, errorCode, activate: () => action.current(true), refresh, settings: () => { void Linking.openSettings().catch(() => undefined); }, visible }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ status: owner || status === 'unsupported' ? status : 'idle', enabled: !!owner && confirmed?.owner === owner && confirmed.revision === revision, busy: status === 'checking', unreadCount, deactivate: () => disableAction.current(), errorStage, errorCode, activate: () => action.current(true), refresh, settings: () => { void Linking.openSettings().catch(() => undefined); }, visible }}>{children}</Context.Provider>;
 }

@@ -52,7 +52,7 @@ export default function CarerSupportScreen() {
   return <View style={[styles.page, { backgroundColor: colors.background.primary }]}>
     <AreaHeader title="Apoyo" backLabel={carerPeopleCopy.back} showNotifications={false}
       onBack={() => router.dismissTo('/perfiles')}
-      rightContent={<AccountAvatar name={caregiver?.nombre ?? ''} avatarId={caregiver?.avatarId ?? null} size={sizes.touchTarget} />} />
+      rightContent={<AccountAvatar name={caregiver?.nombre ?? ''} avatarId={caregiver?.avatarId ?? null} photoPath={caregiver?.tieneFoto ? `/api/auth/cuidadores/foto?revision=${caregiver.revision ?? 1}` : undefined} size={sizes.touchTarget} />} />
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
       <View style={styles.intro}>
         <Image source={require('@/assets/illustrations/carer-account.png')} accessible={false} contentFit="contain"

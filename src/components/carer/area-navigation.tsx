@@ -2,6 +2,7 @@ import { router, usePathname } from 'expo-router';
 import { View } from 'react-native';
 import { carerDestinations } from '@/constants/carer-navigation';
 import { useSession } from '@/context/session';
+import { useCarerPush } from '@/context/carer-push';
 import { sizes } from '@/theme/tokens';
 import { isProfilesDestination } from '@/utils/profile-navigation';
 import { BottomNavigation } from '@/components/bottom-navigation';
@@ -11,10 +12,11 @@ import { AreaIcon } from './area-icon';
 export function AreaNavigation() {
   const pathname = usePathname();
   const { caregiver } = useSession();
+  const unreadCount = useCarerPush().unreadCount;
   const supportSelected = pathname === '/apoyo-cuidador' || pathname === '/guias-rapidas' || pathname === '/comprender-mejor'
     || pathname === '/consejos-y-recomendaciones';
   return <BottomNavigation items={carerDestinations.map(item => ({
-    id: item.id, label: item.label,
+    id: item.id, label: item.label, badge: item.id === 'notifications' ? unreadCount : undefined,
     selected: item.href === pathname || item.id === 'profiles' && isProfilesDestination(pathname)
       || item.id === 'account' && pathname.startsWith('/mi-perfil/')
       || item.id === 'support' && supportSelected,
