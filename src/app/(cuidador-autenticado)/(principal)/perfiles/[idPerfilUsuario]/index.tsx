@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { DeleteProfileDialog } from '@/components/carer/delete-profile-dialog';
 import { carerPeopleCopy } from '@/constants/carer-people-copy';
 import { AppText as Text } from '@/components/app-text';
 import { type Href, Stack, router, useLocalSearchParams } from 'expo-router';
@@ -16,6 +18,7 @@ import { accessibilityHref, activitiesHref, deviceLinkHref, validProfileId } fro
 export default function ProfileHomeScreen() {
   const params = useLocalSearchParams<{ idPerfilUsuario?: string }>();
   const { state, reload } = useProfileDetail(validProfileId(params.idPerfilUsuario));
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const { colors } = useAppTheme();
   function back() { router.dismissTo('/perfiles'); }
   const profile = state.status === 'ready' ? state.profile : undefined;
@@ -39,7 +42,7 @@ export default function ProfileHomeScreen() {
       </View>
       <Text style={[styles.name, { color: colors.text.primary }]}>{state.profile.nombre}</Text>
       <Text style={[styles.prompt, { color: colors.action.primary }]}>¿Qué quieres hacer ahora?</Text>
-      <ProfileActions id={state.profile.idPerfilUsuario} onCreateActivities={id => router.push(activitiesHref(id))} onConfigureAccessibility={id => router.push(accessibilityHref(id))} onLinkDevice={id => router.push(deviceLinkHref(id))} />
+      <ProfileActions id={state.profile.idPerfilUsuario} onCreateActivities={id => router.push(activitiesHref(id))} onConfigureAccessibility={id => router.push(accessibilityHref(id))} onLinkDevice={id => router.push(deviceLinkHref(id))} onDeleteProfile={() => setDeleteOpen(true)} />
     </ScrollView> : <View style={styles.feedback}>
       <Text accessibilityRole="alert" style={[accountStyles.body, { color: colors.text.secondary }]}>
         {state.status === 'not-found' ? 'No pudimos encontrar los datos de esta persona.' : 'No pudimos cargar el perfil. Revisa tu conexión e inténtalo de nuevo.'}
@@ -47,6 +50,8 @@ export default function ProfileHomeScreen() {
       {state.status === 'error' && <ContinueButton label="Reintentar" onPress={() => void reload()} />}
       <ContinueButton label={carerPeopleCopy.back} onPress={back} />
     </View>}
+    {deleteOpen && profile && <DeleteProfileDialog id={profile.idPerfilUsuario} name={profile.nombre}
+      onClose={() => setDeleteOpen(false)} onRemoved={() => { setDeleteOpen(false); back(); }} />}
   </>;
 }
 const styles = StyleSheet.create({

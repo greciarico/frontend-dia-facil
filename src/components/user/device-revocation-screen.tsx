@@ -4,11 +4,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/app-text';
 import { AreaIcon } from '@/components/carer/area-icon';
 import { accountStyles } from '@/components/carer/account-layout';
+import type { RevocationReason } from '@/services/device-access-manager';
 import { deviceAccess } from '@/services/device-access';
 import { layout, sizes, spacing, typography } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/use-theme';
 
-export function DeviceRevocationScreen() {
+export function DeviceRevocationScreen({ reason }: { reason?: RevocationReason }) {
+  const profileDeleted = reason === 'PERFIL_ELIMINADO';
   const { colors } = useAppTheme();
   const [seconds, setSeconds] = useState(3);
   useEffect(() => {
@@ -27,11 +29,11 @@ export function DeviceRevocationScreen() {
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
         style={[styles.icon, { backgroundColor: colors.welcome.intro }]}>
-        <AreaIcon name="logout" color={colors.action.primary} />
+        <AreaIcon name={profileDeleted ? 'trash' : 'logout'} color={colors.action.primary} />
       </View>
-      <AppText accessibilityRole="header" style={[accountStyles.title, { color: colors.text.primary }]}>Tu sesión se cerrará</AppText>
-      <AppText style={[accountStyles.body, { color: colors.text.primary }]}>Tu cuidador ha desvinculado este dispositivo</AppText>
-      <AppText style={[accountStyles.body, { color: colors.text.primary }]}>Pídele ayuda para volver a conectarte</AppText>
+      <AppText accessibilityRole="header" style={[accountStyles.title, { color: colors.text.primary }]}>{profileDeleted ? 'Tu perfil ya no está disponible' : 'Tu sesión se cerrará'}</AppText>
+      <AppText style={[accountStyles.body, { color: colors.text.primary }]}>{profileDeleted ? 'Tu cuidador ha eliminado este perfil' : 'Tu cuidador ha desvinculado este dispositivo'}</AppText>
+      <AppText style={[accountStyles.body, { color: colors.text.primary }]}>{profileDeleted ? 'Pídele ayuda para volver a utilizar DiaFácil' : 'Pídele ayuda para volver a conectarte'}</AppText>
       {seconds > 0 && <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
         style={[styles.countdown, { backgroundColor: colors.welcome.intro }]}>
         <AppText style={[styles.number, { color: colors.action.primary }]}>{seconds}</AppText>

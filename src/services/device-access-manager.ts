@@ -1,15 +1,17 @@
 import { validDeviceToken, validLinkCode, type UserLink } from '@/utils/user-link';
 import type { UserProfile } from '@/utils/profiles';
 
+export type RevocationReason = 'DISPOSITIVO_DESVINCULADO' | 'PERFIL_ELIMINADO';
+
 export class DeviceFailure extends Error {
-  constructor(readonly kind: 'invalid-code' | 'invalid-access' | 'revoked' | 'network' | 'rate' | 'storage' | 'canceled' | 'not-found' | 'guide-conflict', readonly code?: string) {
+  constructor(readonly kind: 'invalid-code' | 'invalid-access' | 'revoked' | 'network' | 'rate' | 'storage' | 'canceled' | 'not-found' | 'guide-conflict', readonly code?: string, readonly revocationReason?: RevocationReason) {
     super(kind === 'guide-conflict' ? 'Consulta nuevamente la actividad para continuar.' : kind === 'not-found' ? 'Esta actividad no está disponible.' : kind === 'invalid-code' ? 'El código no es válido.' : kind === 'rate' ? 'Espera un momento antes de intentarlo nuevamente.'
       : kind === 'storage' ? 'No pudimos guardar tu conexión de forma segura. Inténtalo de nuevo.'
         : 'No pudimos conectar tu agenda. Revisa tu conexión e inténtalo de nuevo.');
   }
 }
 export type DeviceSnapshot = { status: 'booting' | 'unlinked' | 'pending' | 'linked' | 'revoking' | 'error';
-  profile?: UserProfile; stage: 'ready' | 'confirmation'; message?: string; paused?: boolean; remoteExit?: boolean };
+  profile?: UserProfile; stage: 'ready' | 'confirmation'; message?: string; paused?: boolean; remoteExit?: boolean; revocationReason?: RevocationReason };
 type Stored = { version: 2; active: string | null; proofs: string[]; paused: boolean };
 type StorageStage = 'storage-read' | 'storage-format' | 'storage-clear' | 'storage-write';
 type Dependencies = { diagnostic?: (stage: StorageStage) => void; read(): Promise<string | null>; write(value: string | null): Promise<void>;
@@ -45,11 +47,11 @@ export class DeviceAccessManager {
       this.timer = setTimeout(() => void this.restore(), this.delay);
   }
 
-  revoked() {
+  revoked(reason: RevocationReason = 'DISPOSITIVO_DESVINCULADO') {
     if (this.snapshot.status === 'revoking') return;
     this.epoch++;
     clearTimeout(this.timer);
-    this.publish({ status: 'revoking', stage: 'ready' });
+    this.publish({ status: 'revoking', stage: 'ready', revocationReason: reason });
   }
 
   async finishRevocation() {
@@ -112,7 +114,7 @@ export class DeviceAccessManager {
         if (epoch === this.epoch) { this.linked(value); this.confirmed(); }
       } catch (error) {
         if (epoch !== this.epoch) return;
-        if (error instanceof DeviceFailure && error.kind === 'revoked') this.revoked();
+        if (error instanceof DeviceFailure && error.kind === 'revoked') this.revoked(error.revocationReason);
         else if (error instanceof DeviceFailure && error.kind === 'invalid-access') await this.invalidate();
         else if (this.snapshot.status === 'linked') { this.delay = Math.min(this.delay * 2, 120_000); this.schedule(); }
         else this.publish({ ...this.snapshot, status: 'error', message: error instanceof DeviceFailure ? error.message : new DeviceFailure('network').message });
@@ -158,7 +160,7 @@ export class DeviceAccessManager {
       }
       catch (error) {
         current();
-        if (error instanceof DeviceFailure && ['invalid-code', 'rate', 'invalid-access'].includes(error.kind)) throw error;
+        if (error instanceof DeviceFailure && ['invalid-code', 'rate', 'invalid-access', 'revoked'].includes(error.kind)) throw error;
         // An unknown POST outcome is recovered by GET, never by automatic replay.
         state = await this.deps.current(token); current();
         if (state.estado !== 'VINCULADO') throw new DeviceFailure('network');
@@ -168,7 +170,7 @@ export class DeviceAccessManager {
     try { await work; }
     catch (error) {
       if (epoch === this.epoch && error instanceof DeviceFailure) {
-        if (error.kind === 'revoked') this.revoked();
+        if (error.kind === 'revoked') this.revoked(error.revocationReason);
         else if (error.kind === 'invalid-access') await this.invalidate();
       }
       throw error;

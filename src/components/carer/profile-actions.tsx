@@ -8,8 +8,9 @@ export type ProfileHomeActions = {
   onCreateActivities?: (id: number) => void;
   onConfigureAccessibility?: (id: number) => void;
   onLinkDevice?: (id: number) => void;
+  onDeleteProfile?: () => void;
 };
-export function ProfileActions({ id, onCreateActivities, onConfigureAccessibility, onLinkDevice }: ProfileHomeActions & { id: number }) {
+export function ProfileActions({ id, onCreateActivities, onConfigureAccessibility, onLinkDevice, onDeleteProfile }: ProfileHomeActions & { id: number }) {
   const { colors } = useAppTheme();
   const actions = [
     { title: 'Crear sus actividades', description: 'Agrega su rutina diaria', icon: 'activities' as const, onPress: onCreateActivities },
@@ -25,7 +26,15 @@ export function ProfileActions({ id, onCreateActivities, onConfigureAccessibilit
     <View style={styles.copy}><Text style={[styles.title, { color: colors.text.primary }]}>{action.title}</Text>
       <Text style={[styles.description, { color: colors.text.secondary }]}>{action.description}</Text></View>
     <AreaIcon name="chevron" color={action.onPress ? colors.action.primary : colors.text.disabled} />
-  </Pressable>)}</View>;
+  </Pressable>)}
+    {onDeleteProfile && <Pressable accessibilityRole="button" accessibilityLabel="Eliminar perfil" onPress={onDeleteProfile}
+      style={[styles.card, { backgroundColor: colors.surface.elevated, shadowColor: colors.shadow }]}>
+      <View style={[styles.icon, { backgroundColor: colors.destructive.surface }]}>
+        <AreaIcon name="trash" color={colors.destructive.default} />
+      </View>
+      <Text style={[styles.copy, styles.title, { color: colors.destructive.default }]}>Eliminar perfil</Text>
+    </Pressable>}
+  </View>;
 }
 const styles = StyleSheet.create({
   list: { gap: spacing.xl },

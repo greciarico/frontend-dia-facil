@@ -243,3 +243,57 @@ test('a bind completed between preflight checks cannot confirm a profile for a d
  await assert.rejects(f.manager.connect(CODE),e=>e.kind==='network');assert.equal(posts,0);assert.notEqual(f.manager.getSnapshot().status,'linked');
  assert.equal(JSON.parse(f.stored()).active,null);assert.deepEqual(JSON.parse(f.stored()).proofs,[TOKEN]);
 });
+
+test('both revocation codes reach the shared transition from restoration and private requests', async () => {
+ for (const code of ['PERFIL_ELIMINADO', 'DISPOSITIVO_DESVINCULADO']) {
+  for (const duringRestore of [true, false]) {
+   const other = 'du_' + 'G'.repeat(43);
+   let stored = JSON.stringify({version: 2, active: TOKEN, proofs: [TOKEN, other], paused: false});
+   let failWrite = true;
+   const interceptors = {};
+   const rejected = {isAxiosError: true, response: {status: 401, data: {codigo: code}}};
+   const {deviceAccess, createUserHttpClient} = load('services/device-access.ts', {
+    axios: {isAxiosError: error => error?.isAxiosError, create: () => ({interceptors: {
+     request: {use: fn => { interceptors.request = fn; }},
+     response: {use: (ok, fail) => Object.assign(interceptors, {ok, fail})},
+    }})},
+    'expo-device': {},
+    './http': {getHttpClient: () => ({get: async () => {
+     if (duringRestore) throw rejected;
+     return {data: linked};
+    }})},
+    '@/config/env': {getApiUrl: () => 'https://example.invalid'},
+    './access-storage': {readAccess: async () => stored, writeAccess: async (_key, value) => {
+     if (failWrite) throw new Error('storage');
+     stored = value;
+    }},
+    './device-access-manager': {DeviceAccessManager, DeviceFailure},
+    '@/utils/user-link': utils,
+   });
+   await deviceAccess.restore();
+   if (!duringRestore) {
+    createUserHttpClient();
+    const request = {url: '/api/usuario/agenda', headers: {set() {}}};
+    await interceptors.request(request);
+    await assert.rejects(interceptors.fail({...rejected, config: request}));
+    assert.throws(() => interceptors.ok({config: request}), error => error.kind === 'canceled');
+   }
+
+   assert.equal(deviceAccess.getSnapshot().status, 'revoking');
+   assert.equal(deviceAccess.getSnapshot().profile, undefined);
+   assert.equal(deviceAccess.getSnapshot().revocationReason, code);
+   const revision = deviceAccess.revision();
+   deviceAccess.revoked(code === 'PERFIL_ELIMINADO' ? 'DISPOSITIVO_DESVINCULADO' : 'PERFIL_ELIMINADO');
+   assert.equal(deviceAccess.revision(), revision);
+   assert.equal(deviceAccess.getSnapshot().revocationReason, code);
+   await assert.rejects(deviceAccess.token());
+   await assert.rejects(deviceAccess.finishRevocation(), error => error.kind === 'storage');
+   assert.equal(deviceAccess.getSnapshot().status, 'revoking');
+
+   failWrite = false;
+   await deviceAccess.finishRevocation();
+   assert.deepEqual(JSON.parse(stored), {version: 2, active: null, proofs: [other], paused: false});
+   assert.deepEqual(deviceAccess.getSnapshot(), {status: 'unlinked', stage: 'ready', remoteExit: true});
+  }
+ }
+});

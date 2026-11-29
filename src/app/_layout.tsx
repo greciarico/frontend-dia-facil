@@ -58,7 +58,7 @@ function AppLayout() {
       heavy: { ...navigation.fonts.heavy, fontFamily: typography.family.bold },
     } }}>
       <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
-      {device.status === 'revoking' ? <DeviceRevocationScreen /> : <CarerPushProvider>
+      {device.status === 'revoking' ? <DeviceRevocationScreen reason={device.revocationReason} /> : <CarerPushProvider>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background.primary } }}>
         <Stack.Screen name="index" />
         <Stack.Protected guard={device.status === 'pending' || device.status === 'unlinked' && session.status === 'anonymous' || device.status === 'linked' && device.stage === 'confirmation'}>
