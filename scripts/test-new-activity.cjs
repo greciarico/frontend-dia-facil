@@ -421,7 +421,15 @@ test('new screen loads real profile, routes back to activities and keeps invalid
       { descripcion: 'Paso 1', idArasaac: null, conservarPictogramaDePaso: 1 }, { descripcion: 'Paso 2', idArasaac: null },
     ] });
   completed();
-  assert.deepEqual(navigations.pop(), navigation.activitiesHref(12, 'rutina'));
+  tree = screen();
+  assert.ok(!nodes(tree).some(node => node.type === form || node.type === 'CreatedModal'));
+  assert.equal(navigations.length, 0);
+  hardware();
+  assert.equal(navigations.length, 0);
+  const laidOut = nodes(tree).find(node => node.props?.onLayout).props.onLayout;
+  laidOut();
+  laidOut();
+  assert.deepEqual(navigations, [navigation.activitiesHref(12, 'rutina')]);
 });
 
 test('DF-03 confirms abandoning creation only for manually added steps and never after saving', () => {

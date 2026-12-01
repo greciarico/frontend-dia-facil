@@ -72,12 +72,18 @@ export default function NewActivityScreen() {
       leave();
     }
   }, [confirmed, leave, reload]);
+  const returnAfterDuplicate = () => {
+    if (!duplicate || !confirmed || successHandled.current) return;
+    successHandled.current = true;
+    router.dismissTo(activitiesHref(confirmed.id, 'rutina'));
+  };
   const requestLeave = useCallback(() => {
+    if (duplicate && confirmed) return;
     if (confirmExit) { setConfirmExit(false); return; }
     if (confirmed) { finishSuccess(false); return; }
     if (hasManualSteps) { setConfirmExit(true); return; }
     leave();
-  }, [confirmExit, confirmed, finishSuccess, hasManualSteps, leave]);
+  }, [confirmExit, confirmed, duplicate, finishSuccess, hasManualSteps, leave]);
   useFocusEffect(useCallback(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => { requestLeave(); return true; });
     return () => listener.remove();
@@ -89,10 +95,9 @@ export default function NewActivityScreen() {
       </View> : undefined} /> }} />
     <GestureHandlerRootView style={styles.flex}>
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        {confirmed ? <View style={styles.flex} /> : state.status === 'ready' && !atLimit && (!duplicate || initial) ? <ActivityForm key={[state.profile.idPerfilUsuario, sourceId].join(':')} initial={initial} activities={state.data.actividades} id={state.profile.idPerfilUsuario}
+        {confirmed ? <View style={styles.flex} collapsable={duplicate ? false : undefined} onLayout={duplicate ? returnAfterDuplicate : undefined} /> : state.status === 'ready' && !atLimit && (!duplicate || initial) ? <ActivityForm key={[state.profile.idPerfilUsuario, sourceId].join(':')} initial={initial} activities={state.data.actividades} id={state.profile.idPerfilUsuario}
           onManualStepsChange={setHasManualSteps} onExit={requestLeave}
           onCreated={() => { setHasManualSteps(false); setConfirmExit(false); Keyboard.dismiss(); successHandled.current = false;
-            if (duplicate) { leave(); return; }
             setSuccess({ id: state.profile.idPerfilUsuario, name: state.profile.nombre }); }} /> : <ScrollView contentContainerStyle={styles.content}><View style={styles.feedback}>
           {state.status === 'loading' ? <View accessible accessibilityLabel="Cargando actividades" accessibilityState={{ busy: true }}>
             <ActivityIndicator color={colors.action.primary} />
@@ -117,7 +122,7 @@ export default function NewActivityScreen() {
         </View></ScrollView>}
     </KeyboardAvoidingView>
     </GestureHandlerRootView>
-    {confirmed && !confirmed.leaving && <ActivityCreatedModal profileName={confirmed.name} onCreateAnother={() => finishSuccess(true)} onViewActivities={() => finishSuccess(false)} />}
+    {confirmed && !duplicate && !confirmed.leaving && <ActivityCreatedModal profileName={confirmed.name} onCreateAnother={() => finishSuccess(true)} onViewActivities={() => finishSuccess(false)} />}
     {confirmExit && <ActivityDialog title="¿Salir sin guardar?" description="Si sales ahora, perderás los pasos que has creado y los cambios de esta actividad"
       centered compact showClose closeLabel="Seguir editando" onClose={() => setConfirmExit(false)}>
       <StepDialogActions label="Salir sin guardar" destructive secondaryLabel="Seguir editando"
